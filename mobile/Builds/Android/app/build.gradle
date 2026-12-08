@@ -1,11 +1,12 @@
 apply plugin: 'com.android.application'
 
-def ndkVersionString = "25.2.9519653"
+def ndkVersionString = "27.0.12077973"
 
 android {
-    compileSdkVersion 33
+    compileSdkVersion 35
     ndkVersion ndkVersionString
     namespace "com.sonosaurus.sonobus"
+    buildFeatures { buildConfig true }
     externalNativeBuild {
         cmake {
             path "CMakeLists.txt"
@@ -13,17 +14,19 @@ android {
         }
     }
     signingConfigs {
+        // Release signing only when the keystore properties are provided (-Ptailsoncale_keystore=... etc.)
         juceSigning {
-            storeFile     file("${System.properties['user.home']}${File.separator}.android${File.separator}sonouploadnew.jks")
-            storePassword "${sonoupload_keystore_password}"
-            keyAlias      "${sonoupload_key}"
-            keyPassword   "${sonoupload_key_password}"
+            storeFile     project.hasProperty('tailsoncale_keystore') ? file(project.property('tailsoncale_keystore')) : null
+            storePassword project.findProperty('tailsoncale_keystore_password')
+            keyAlias      project.findProperty('tailsoncale_key')
+            keyPassword   project.findProperty('tailsoncale_key_password')
             storeType     "jks"
         }
     }
 
     defaultConfig {
-        applicationId "com.sonosaurus.sonobus"
+        // TailSONcale: own application id so it can be installed next to upstream SonoBus
+        applicationId "io.github.q09009.tailsoncale"
         minSdkVersion    24
         targetSdkVersion 33
         externalNativeBuild {
@@ -38,13 +41,13 @@ android {
              initWith debug
              debuggable    true
              jniDebuggable true
-             signingConfig signingConfigs.juceSigning
+             signingConfig signingConfigs.debug
          }
          release {
              initWith release
              debuggable    false
              jniDebuggable false
-             signingConfig signingConfigs.juceSigning
+             signingConfig project.hasProperty('tailsoncale_keystore') ? signingConfigs.juceSigning : null
          }
     }
 
@@ -52,7 +55,7 @@ android {
     productFlavors {
         debug_ {
             ndk {
-                abiFilters "armeabi-v7a", "x86", "arm64-v8a", "x86_64"
+                abiFilters "arm64-v8a", "x86_64"
             }
             externalNativeBuild {
                 cmake {
@@ -65,6 +68,9 @@ android {
             dimension "default"
         }
         release_ {
+            ndk {
+                abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
+            }
             externalNativeBuild {
                 cmake {
                     cFlags    "-O3"
@@ -104,11 +110,8 @@ android {
         maven { url 'https://maven.google.com' }
     }
 
-    dependencies {
-        implementation 'androidx.appcompat:appcompat:1.0.2'
-    }
+    // TailSONcale: no androidx dependencies (platform APIs only)
 
-ndkVersion "22.0.7026061"
 
 }
 

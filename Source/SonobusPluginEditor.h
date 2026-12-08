@@ -8,6 +8,7 @@
 #include <JuceHeader.h>
 
 #include "SonobusPluginProcessor.h"
+#include "tailsoncale/TailnetView.h"
 #include "SonoLookAndFeel.h"
 #include "SonoChoiceButton.h"
 #include "SonoDrawableButton.h"
@@ -295,6 +296,11 @@ private:
     
     std::unique_ptr<TextButton> mPatchbayButton;
     std::unique_ptr<SonoDrawableButton> mSettingsButton;
+    // TailSONcale
+    std::unique_ptr<TextButton> mTailnetButton;
+    std::unique_ptr<tailsoncale::TailnetView> mTailnetView;
+    WeakReference<Component> tailnetCalloutBox;
+    void showTailnetView(bool show);
     std::unique_ptr<SonoDrawableButton> mMainLinkButton;
     std::unique_ptr<Drawable> mMainLinkArrow;
 

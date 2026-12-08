@@ -239,6 +239,15 @@
       </GROUP>
       <FILE id="iYcp68" name="AutoUpdater.cpp" compile="1" resource="0" file="../Source/AutoUpdater.cpp"/>
       <FILE id="TcpTNU" name="AutoUpdater.h" compile="0" resource="0" file="../Source/AutoUpdater.h"/>
+      <GROUP id="{7A3C1E55-2B6D-4F0A-9C1E-5A1B2C3D4E5F}" name="tailsoncale">
+        <FILE id="tsc000" name="CaptureFifo.h" compile="0" resource="0" file="../Source/tailsoncale/CaptureFifo.h"/>
+        <FILE id="tsc001" name="SystemAudioCapture.cpp" compile="1" resource="0" file="../Source/tailsoncale/SystemAudioCapture.cpp"/>
+        <FILE id="tsc002" name="SystemAudioCapture.h" compile="0" resource="0" file="../Source/tailsoncale/SystemAudioCapture.h"/>
+        <FILE id="tsc003" name="TailscaleStatus.cpp" compile="1" resource="0" file="../Source/tailsoncale/TailscaleStatus.cpp"/>
+        <FILE id="tsc004" name="TailscaleStatus.h" compile="0" resource="0" file="../Source/tailsoncale/TailscaleStatus.h"/>
+        <FILE id="tsc005" name="TailnetView.cpp" compile="1" resource="0" file="../Source/tailsoncale/TailnetView.cpp"/>
+        <FILE id="tsc006" name="TailnetView.h" compile="0" resource="0" file="../Source/tailsoncale/TailnetView.h"/>
+      </GROUP>
       <FILE id="Rs48Iv" name="BeatToggleGrid.cpp" compile="1" resource="0"
             file="../Source/BeatToggleGrid.cpp"/>
       <FILE id="A7Js2L" name="BeatToggleGrid.h" compile="0" resource="0"

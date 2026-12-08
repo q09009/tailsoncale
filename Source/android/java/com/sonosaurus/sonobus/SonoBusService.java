@@ -13,8 +13,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.IBinder;
 import android.os.Binder;
-import androidx.annotation.Nullable;
-import androidx.core.app.NotificationCompat;
 
 import android.util.Log;
 
@@ -28,7 +26,6 @@ public class SonoBusService extends Service {
 
     private IBinder mBinder = new MyBinder();
     
-    @Nullable
     @Override
     public IBinder onBind(Intent intent) {
         return mBinder;
@@ -64,7 +61,7 @@ public class SonoBusService extends Service {
         // handle build version above android oreo
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
             mNotificationManager.getNotificationChannel(FOREGROUND_CHANNEL_ID) == null) {
-            CharSequence name = "SonoBus Audio"; //getString(R.string.text_name_notification);
+            CharSequence name = "TailSONcale Audio"; //getString(R.string.text_name_notification);
             int importance = NotificationManager.IMPORTANCE_LOW;
             NotificationChannel channel = new NotificationChannel(FOREGROUND_CHANNEL_ID, name, importance);
             channel.enableVibration(false);
@@ -89,19 +86,20 @@ public class SonoBusService extends Service {
 		PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, notificationIntent, PendingIntent.FLAG_UPDATE_CURRENT | immutableflag);
         
         
-        NotificationCompat.Builder notificationBuilder;
+        // TailSONcale: platform Notification.Builder (no androidx dependency needed)
+        Notification.Builder notificationBuilder;
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            notificationBuilder = new NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID);
+            notificationBuilder = new Notification.Builder(this, FOREGROUND_CHANNEL_ID);
         } else {
-            notificationBuilder = new NotificationCompat.Builder(this);
+            notificationBuilder = new Notification.Builder(this);
+            notificationBuilder.setPriority(Notification.PRIORITY_LOW);
         }
         
-        notificationBuilder.setContentTitle("SonoBus")
-        .setContentText("App is active")
+        notificationBuilder.setContentTitle("TailSONcale")
+        .setContentText("Receiving / sending audio over your tailnet")
         .setOnlyAlertOnce(true)
         .setAutoCancel(true)
-        .setCategory(NotificationCompat.CATEGORY_SERVICE)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setCategory(Notification.CATEGORY_SERVICE)
         .setContentIntent(pendingIntent)
         .setSmallIcon(R.drawable.ic_notify)
         //.setPriority(Notification.PRIORITY_MAX)
@@ -109,7 +107,7 @@ public class SonoBusService extends Service {
         .setOngoing(true).build();
         
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-            notificationBuilder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+            notificationBuilder.setVisibility(Notification.VISIBILITY_PUBLIC);
         }
         
         startForeground(1555, notificationBuilder.build());

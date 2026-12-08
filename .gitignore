@@ -4,3 +4,9 @@ build32
 buildXcode
 release/1.*
 mobile/Builds
+
+# machine specific
+mobile/Builds/Android/local.properties
+mobile/Builds/Android/.gradle
+mobile/Builds/Android/app/build
+mobile/Builds/Android/app/.cxx

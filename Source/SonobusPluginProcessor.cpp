@@ -834,7 +834,12 @@ mState (*this, &mUndoManager, "SonoBusAoO",
     // audio setup
     mFormatManager.registerBasicFormats();    
     
-    initializeAoo();
+    // TailSONcale: standalone uses a fixed well-known UDP port so devices can be added by
+    // Tailscale IP / MagicDNS name alone (default 11000, changeable in settings).
+    if (JUCEApplicationBase::isStandaloneApp() && mUseSpecificUdpPort == 0) {
+        mUseSpecificUdpPort = DEFAULT_UDP_PORT;
+    }
+    initializeAoo(mUseSpecificUdpPort);
 
     mFreshInit = false; // need to ensure this before loaddefaultpluginstate
 
@@ -843,7 +848,13 @@ mState (*this, &mUndoManager, "SonoBusAoO",
     }
     
     loadGlobalState();
-    
+
+    // TailSONcale
+    mSystemCapture = std::make_unique<tailsoncale::SystemAudioCapture>();
+    if (!isplugin && tailsoncale::SystemAudioCapture::isSupported() && (bool) mGlobalState.getProperty("tsSystemCapture", false)) {
+        mSysCaptureEnabled = true; // actually started in prepareToPlay
+    }
+
     moveOldMisplacedFiles();
 
     mFreshInit = true;
@@ -853,6 +864,8 @@ mState (*this, &mUndoManager, "SonoBusAoO",
 
 SonobusAudioProcessor::~SonobusAudioProcessor()
 {
+    mSysCaptureReadable = false;
+    if (mSystemCapture) mSystemCapture->stop();
     mTransportSource.setSource(nullptr);
     mTransportSource.removeChangeListener(this);
 
@@ -1346,7 +1359,7 @@ void SonobusAudioProcessor::initFormats()
     mAudioFormats.add(AudioCodecFormatInfo(4));
     //mAudioFormats.add(AudioCodecFormatInfo(CodecPCM, 8)); // insanity!
 
-    mDefaultAudioFormatIndex = 4; // 96kpbs/ch Opus
+    mDefaultAudioFormatIndex = 8; // TailSONcale: PCM 16-bit lossless by default (Opus 96-256 kbps/ch selectable)
 }
 
 int SonobusAudioProcessor::findFormatIndex(SonobusAudioProcessor::AudioCodecFormatCodec codec, int bitrate, int bitdepth)
@@ -3504,6 +3517,15 @@ int32_t SonobusAudioProcessor::handleSourceEvents(const aoo_event ** events, int
                         // we already have a peer for this, interesting
                         DBG("Already had remote peer for " <<   es->ipaddr << ":" << es->port << "  ourId: " << peer->ourId);
                     } else if (!mIsConnectedToServer) {
+                        // TailSONcale: do not trust every tailnet device - require approval
+                        if (getRequireDeviceApproval() && !isAddressApproved(es->ipaddr)) {
+                            {
+                                const ScopedLock pl (mPendingApprovalLock);
+                                mPendingApprovals.addIfNotAlreadyThere(es->ipaddr.startsWithIgnoreCase("::ffff:") ? es->ipaddr.substring(7) : es->ipaddr);
+                            }
+                            DBG("Ignoring invite from unapproved device " << es->ipaddr);
+                            break;
+                        }
                         peer = doAddRemotePeerIfNecessary(es);
                     }
                     else {
@@ -6913,6 +6935,8 @@ void SonobusAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
 
     lastSamplesPerBlock = currSamplesPerBlock = samplesPerBlock;
 
+    restartSystemCaptureIfNeeded(sampleRate, samplesPerBlock);
+
     DBG("Prepare to play: SR " <<  sampleRate << "  prevrate: " << mPrevSampleRate <<  "  blocksize: " <<  samplesPerBlock << "  totinch: " << getTotalNumInputChannels() << "  mbinch: " << getMainBusNumInputChannels() << "  outch: " << getMainBusNumOutputChannels());
     DBG("  numinbuses: " << getBusCount(true) << "  numoutbuses: " << getBusCount(false));
 
@@ -7456,6 +7480,24 @@ void SonobusAudioProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer
 
 
     uint64_t t = aoo_osctime_get();
+
+    // TailSONcale: system audio capture replaces the hardware input (microphone stays unused)
+    if (mSysCaptureEnabled.get()) {
+        if (mSysCaptureReadable.get() && mSysCaptureBuffer.getNumSamples() >= numSamples && buffer.getNumChannels() >= 1) {
+            float * capL = mSysCaptureBuffer.getWritePointer(0);
+            float * capR = mSysCaptureBuffer.getWritePointer(1);
+            mSystemCapture->read(capL, capR, numSamples);
+            if (buffer.getNumChannels() >= 2 && jmax(mainBusInputChannels, 2) >= 2) {
+                buffer.copyFrom(0, 0, capL, numSamples);
+                buffer.copyFrom(1, 0, capR, numSamples);
+            } else {
+                buffer.copyFrom(0, 0, capL, numSamples, 0.5f);
+                buffer.addFrom(0, 0, capR, numSamples, 0.5f);
+            }
+        } else {
+            for (int ch = 0; ch < jmin(2, buffer.getNumChannels()); ++ch) buffer.clear(ch, 0, numSamples);
+        }
+    }
 
     // meter input pre everything
     inputMeterSource.measureBlock (buffer, 0, numSamples);
@@ -9760,4 +9802,137 @@ double SonobusAudioProcessor::getMonitoringDelayTimeFromAvgPeerLatency(float sca
 AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new SonobusAudioProcessor();
+}
+
+
+// ===================== TailSONcale additions =====================
+
+static const Identifier tsApprovedAddressesKey ("TailSONcaleApproved");
+static const Identifier tsRequireApprovalKey ("tsRequireApproval");
+static const Identifier tsSysCaptureKey ("tsSystemCapture");
+static const Identifier tsAddressKey ("Address");
+static const Identifier tsAddressValueKey ("value");
+static const Identifier tsAddressLabelKey ("label");
+
+void SonobusAudioProcessor::restartSystemCaptureIfNeeded(double sampleRate, int blockSize)
+{
+    if (!mSystemCapture) mSystemCapture = std::make_unique<tailsoncale::SystemAudioCapture>();
+
+    if (!mSysCaptureEnabled.get()) {
+        mSysCaptureReadable = false;
+        mSystemCapture->stop();
+        return;
+    }
+    if (sampleRate <= 0 || blockSize <= 0) return;
+
+    const bool same = mSystemCapture->isRunning() && sampleRate == mSysCaptureSampleRate && blockSize <= mSysCaptureBlockSize;
+    if (same) return;
+
+    // the audio thread must not touch the fifo while it is re-prepared
+    mSysCaptureReadable = false;
+    {
+        const ScopedLock sl (getCallbackLock());
+        mSystemCapture->stop();
+        mSysCaptureBuffer.setSize(2, jmax(blockSize, 4096), false, true, false);
+        mSysCaptureSampleRate = sampleRate;
+        mSysCaptureBlockSize = mSysCaptureBuffer.getNumSamples();
+        mSystemCapture->start(sampleRate, mSysCaptureBlockSize);
+    }
+    mSysCaptureReadable = true;
+}
+
+bool SonobusAudioProcessor::setSystemAudioCaptureEnabled(bool enable)
+{
+    if (!mSystemCapture) mSystemCapture = std::make_unique<tailsoncale::SystemAudioCapture>();
+    if (enable && !tailsoncale::SystemAudioCapture::isSupported()) return false;
+
+    mSysCaptureEnabled = enable;
+    mGlobalState.setProperty(tsSysCaptureKey, enable, nullptr);
+    storeGlobalState();
+
+    if (enable) {
+        // send a single stereo group made of the captured left/right channels
+        setInputGroupCount(1);
+        setInputGroupChannelStartAndCount(0, 0, 2);
+        mMainInMute = false;
+        mMainMonitorSolo = false;
+        // never monitor the captured audio locally - it is already playing on this computer
+        mInputChannelGroups[0].params.monitor = 0.0f;
+        mSysCaptureSampleRate = 0.0; // force restart
+        restartSystemCaptureIfNeeded(getSampleRate(), jmax(getBlockSize(), currSamplesPerBlock));
+    } else {
+        restartSystemCaptureIfNeeded(0, 0);
+    }
+    return true;
+}
+
+bool SonobusAudioProcessor::getRequireDeviceApproval() const
+{
+    return (bool) mGlobalState.getProperty(tsRequireApprovalKey, true);
+}
+
+void SonobusAudioProcessor::setRequireDeviceApproval(bool flag)
+{
+    mGlobalState.setProperty(tsRequireApprovalKey, flag, nullptr);
+    storeGlobalState();
+}
+
+static String tsNormalizeAddr(const String & a)
+{
+    return a.startsWithIgnoreCase("::ffff:") ? a.substring(7) : a;
+}
+
+bool SonobusAudioProcessor::isAddressApproved(const String & ipaddr_) const
+{
+    const String ipaddr = tsNormalizeAddr(ipaddr_);
+    auto list = mGlobalState.getChildWithName(tsApprovedAddressesKey);
+    if (!list.isValid()) return false;
+    for (const auto & child : list) {
+        if (child.getProperty(tsAddressValueKey).toString() == ipaddr) return true;
+    }
+    return false;
+}
+
+void SonobusAudioProcessor::addApprovedAddress(const String & ipaddr_, const String & label)
+{
+    const String ipaddr = tsNormalizeAddr(ipaddr_);
+    if (ipaddr.isEmpty()) return;
+    clearPendingApproval(ipaddr);
+    if (isAddressApproved(ipaddr)) return;
+    auto list = mGlobalState.getOrCreateChildWithName(tsApprovedAddressesKey, nullptr);
+    ValueTree child(tsAddressKey);
+    child.setProperty(tsAddressValueKey, ipaddr, nullptr);
+    child.setProperty(tsAddressLabelKey, label, nullptr);
+    list.appendChild(child, nullptr);
+    storeGlobalState();
+}
+
+void SonobusAudioProcessor::removeApprovedAddress(const String & ipaddr)
+{
+    auto list = mGlobalState.getChildWithName(tsApprovedAddressesKey);
+    if (!list.isValid()) return;
+    for (int i = list.getNumChildren() - 1; i >= 0; --i) {
+        if (list.getChild(i).getProperty(tsAddressValueKey).toString() == ipaddr) list.removeChild(i, nullptr);
+    }
+    storeGlobalState();
+}
+
+StringArray SonobusAudioProcessor::getAllApprovedAddresses() const
+{
+    StringArray ret;
+    auto list = mGlobalState.getChildWithName(tsApprovedAddressesKey);
+    if (list.isValid()) for (const auto & child : list) ret.add(child.getProperty(tsAddressValueKey).toString());
+    return ret;
+}
+
+StringArray SonobusAudioProcessor::getPendingApprovalAddresses() const
+{
+    const ScopedLock pl (mPendingApprovalLock);
+    return mPendingApprovals;
+}
+
+void SonobusAudioProcessor::clearPendingApproval(const String & ipaddr)
+{
+    const ScopedLock pl (mPendingApprovalLock);
+    mPendingApprovals.removeString(ipaddr);
 }

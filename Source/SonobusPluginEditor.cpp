@@ -1180,6 +1180,10 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
 
     mTopLevelContainer->addAndMakeVisible(mPatchbayButton.get());
     mTopLevelContainer->addAndMakeVisible (mSettingsButton.get());
+    mTailnetButton = std::make_unique<TextButton>(TRANS("Tailnet"));
+    mTailnetButton->setTooltip(TRANS("TailSONcale: Tailscale devices, approvals and system audio sharing"));
+    mTailnetButton->onClick = [this] { showTailnetView(tailnetCalloutBox == nullptr); };
+    mTopLevelContainer->addAndMakeVisible (mTailnetButton.get());
     mTopLevelContainer->addAndMakeVisible(mConnectButton.get());
     mTopLevelContainer->addChildComponent(mAltConnectButton.get());
     mTopLevelContainer->addChildComponent(mVideoButton.get());
@@ -3130,6 +3134,37 @@ void SonobusAudioProcessorEditor::showVDONinjaView(bool show, bool fromVideoButt
     }
 }
 
+void SonobusAudioProcessorEditor::showTailnetView(bool show)
+{
+    if (show && tailnetCalloutBox == nullptr) {
+        auto wrap = std::make_unique<Viewport>();
+        Component* dw = this;
+        const int defWidth = 420;
+        const int defHeight = 520;
+
+        if (!mTailnetView) {
+            mTailnetView = std::make_unique<tailsoncale::TailnetView>(processor);
+        }
+        wrap->setSize(jmin(defWidth, dw->getWidth() - 20), jmin(defHeight, dw->getHeight() - 24));
+        mTailnetView->setBounds(Rectangle<int>(0, 0, jmin(defWidth, dw->getWidth() - 20), defHeight));
+        wrap->setViewedComponent(mTailnetView.get(), false);
+        mTailnetView->setVisible(true);
+
+        Rectangle<int> bounds = dw->getLocalArea(nullptr, mTailnetButton->getScreenBounds());
+        tailnetCalloutBox = & SonoCallOutBox::launchAsynchronously (std::move(wrap), bounds, dw, false, [this](const Component * comp) {
+            if (comp == mTailnetButton.get()) return false;
+            return true;
+        });
+        if (SonoCallOutBox * box = dynamic_cast<SonoCallOutBox*>(tailnetCalloutBox.get())) {
+            box->setDismissalMouseClicksAreAlwaysConsumed(true);
+        }
+    }
+    else if (CallOutBox * box = dynamic_cast<CallOutBox*>(tailnetCalloutBox.get())) {
+        box->dismiss();
+        tailnetCalloutBox = nullptr;
+    }
+}
+
 void SonobusAudioProcessorEditor::showSuggestGroupView(bool show)
 {
     if (show && suggestNewGroupViewCalloutBox == nullptr) {
@@ -4808,6 +4843,7 @@ void SonobusAudioProcessorEditor::updateLayout()
     titleBox.items.add(FlexItem(2, 20).withMargin(1).withFlex(0));
     titleBox.items.add(FlexItem(minitemheight - 8, minitemheight - 12, *mSettingsButton).withMargin(1).withMaxWidth(44).withFlex(0));
     titleBox.items.add(FlexItem(86, 20, *mTitleLabel).withMargin(1).withFlex(0));
+    titleBox.items.add(FlexItem(64, minitemheight - 12, *mTailnetButton).withMargin(1).withFlex(0));
     if (iaaConnected) {
         titleBox.items.add(FlexItem(4, 4).withMargin(1).withFlex(0.0));
         titleBox.items.add(FlexItem(minitemheight, minitemheight, *mIAAHostButton).withMargin(0).withFlex(0));

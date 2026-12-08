@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPLv3-or-later
+// TailSONcale - system audio capture (what you hear on this computer).
+//
+// Windows: WASAPI loopback.
+//   Preferred mode  = process loopback that EXCLUDES this process tree (Windows 10 2004 / build 19041+).
+//                     Audio received from other devices and played by TailSONcale is therefore
+//                     never re-captured, which prevents retransmission loops.
+//   Fallback mode   = classic endpoint loopback of the default render device. This one DOES
+//                     include TailSONcale's own output; the UI warns about it.
+// Other platforms: not implemented yet - isSupported() returns false.
+//
+// Note: loopback capture does not mute the local speakers. "Remote only" output on Windows
+// requires muting the local device or a virtual audio device; see docs/KNOWN_LIMITATIONS.md.
+
+#pragma once
+
+#include <JuceHeader.h>
+#include "CaptureFifo.h"
+
+namespace tailsoncale {
+
+class SystemAudioCapture
+{
+public:
+    enum class Mode { None, ProcessLoopbackExcludeSelf, EndpointLoopback };
+
+    SystemAudioCapture();
+    ~SystemAudioCapture();
+
+    static bool isSupported();
+
+    /** Start capturing at the given sample rate (format conversion done by the OS).
+        maxBlockSize is the largest block that read() will be asked for. */
+    bool start (double sampleRate, int maxBlockSize);
+    void stop();
+
+    bool isRunning() const { return running.load(); }
+    Mode getMode() const { return mode.load(); }
+    ::juce::String getLastError() const;
+    ::juce::String getModeDescription() const;
+
+    /** Called from the audio thread. Returns false if no captured audio was available. */
+    bool read (float* left, float* right, int numFrames) noexcept { return fifo.read (left, right, numFrames); }
+
+    /** true if the captured signal had non-silent content recently */
+    bool hasRecentSignal() const { return ::juce::Time::getMillisecondCounter() - lastNonSilentMs.load() < 2000; }
+
+    int getUnderrunCount() const { return fifo.getUnderrunCount(); }
+    int getFifoLevelFrames() const { return fifo.getNumReady(); }
+    double getDriftRatio() const { return fifo.getCurrentRatio(); }
+
+    struct Impl;
+
+private:
+    void captureThreadMain (double sampleRate);
+    void setError (const ::juce::String& e);
+
+    CaptureFifo fifo;
+    std::unique_ptr<std::thread> thread;
+    std::atomic<bool> running { false };
+    std::atomic<bool> shouldStop { false };
+    std::atomic<Mode> mode { Mode::None };
+    std::atomic<::juce::uint32> lastNonSilentMs { 0 };
+    mutable ::juce::CriticalSection errorLock;
+    ::juce::String lastError;
+};
+
+} // namespace tailsoncale

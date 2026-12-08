@@ -21,6 +21,7 @@
 #include "zitaRev.h"
 
 #include "SoundboardChannelProcessor.h"
+#include "tailsoncale/SystemAudioCapture.h"
 
 typedef MVerb<float> MVerbFloat;
 
@@ -657,6 +658,23 @@ public:
     void addBlockedAddress(const String & ipaddr);
     void removeBlockedAddress(const String & ipaddr);
     StringArray getAllBlockedAddresses() const;
+
+    // ---- TailSONcale ----
+    // System audio capture (WASAPI loopback on Windows). Replaces the hardware input as the send source.
+    bool setSystemAudioCaptureEnabled(bool enable);
+    bool isSystemAudioCaptureEnabled() const { return mSysCaptureEnabled.get(); }
+    const tailsoncale::SystemAudioCapture & getSystemAudioCapture() const { return *mSystemCapture; }
+
+    // Device approval: when required, direct (non-server) incoming connections are only accepted
+    // from approved addresses. Unknown requests are remembered as "pending" for the UI.
+    bool getRequireDeviceApproval() const;
+    void setRequireDeviceApproval(bool flag);
+    bool isAddressApproved(const String & ipaddr) const;
+    void addApprovedAddress(const String & ipaddr, const String & label = {});
+    void removeApprovedAddress(const String & ipaddr);
+    StringArray getAllApprovedAddresses() const;
+    StringArray getPendingApprovalAddresses() const;
+    void clearPendingApproval(const String & ipaddr);
     
     class ClientListener {
     public:
@@ -967,7 +985,7 @@ private:
     Atomic<float>   mInMonPan2    {   1.0 };
     Atomic<float>   mDry    { 0.0 };
     Atomic<float>   mWet    {   1.0 };
-    Atomic<double>   mBufferTime     { 0.001 };
+    Atomic<double>   mBufferTime     { 0.250 }; // TailSONcale: music-first default jitter buffer (250 ms)
     Atomic<double>   mMaxBufferTime     { 1.0 };
     Atomic<bool>   mMainSendMute    {   false };
     Atomic<bool>   mMainRecvMute    {   false };
@@ -1016,7 +1034,7 @@ private:
     Atomic<bool>   mAnythingSoloed  { false };
 
 
-    int defaultAutoNetbufMode = AutoNetBufferModeAutoFull;
+    int defaultAutoNetbufMode = AutoNetBufferModeAutoIncreaseOnly; // TailSONcale: start at 250 ms, grow on dropouts, never shrink below
     
     bool mChangingDefaultAudioCodecChangesAll = false;
     bool mChangingDefaultRecvAudioCodecChangesAll = false;
@@ -1257,6 +1275,17 @@ private:
     VideoLinkInfo mVideoLinkInfo;
     
     File mSupportDir;
+
+    // TailSONcale
+    std::unique_ptr<tailsoncale::SystemAudioCapture> mSystemCapture;
+    Atomic<bool> mSysCaptureEnabled { false };
+    Atomic<bool> mSysCaptureReadable { false };
+    AudioBuffer<float> mSysCaptureBuffer;
+    double mSysCaptureSampleRate = 0.0;
+    int mSysCaptureBlockSize = 0;
+    void restartSystemCaptureIfNeeded(double sampleRate, int blockSize);
+    mutable CriticalSection mPendingApprovalLock;
+    StringArray mPendingApprovals;
     
     // global config
     ValueTree   mGlobalState;

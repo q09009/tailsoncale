@@ -209,7 +209,15 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
         list (APPEND LIB_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/deps/mac/lib)
         list (APPEND PlatSourceFiles  Source/CrossPlatformUtilsMac.mm)
     elseif (WIN32)
-        list (APPEND HEADER_INCLUDES deps/windows ../asiosdk/common)
+        list (APPEND HEADER_INCLUDES deps/windows)
+        # TailSONcale: ASIO is optional. Enable only when the Steinberg ASIO SDK is present.
+        if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../asiosdk/common/iasiodrv.h")
+            list (APPEND HEADER_INCLUDES ../asiosdk/common)
+            list (APPEND PLAT_COMPILE_DEFS JUCE_ASIO=1)
+        else()
+            message (STATUS "ASIO SDK not found at ../asiosdk - building without ASIO (WASAPI only)")
+            list (APPEND PLAT_COMPILE_DEFS JUCE_ASIO=0)
+        endif()
         list (APPEND PlatSourceFiles  Source/CrossPlatformUtilsWindows.cpp)
 
 	message (STATUS "Win generator platform is: ${CMAKE_VS_PLATFORM_NAME}" )
@@ -240,6 +248,13 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
 
     set(SourceFiles
         ${PlatSourceFiles}
+        Source/tailsoncale/CaptureFifo.h
+        Source/tailsoncale/SystemAudioCapture.cpp
+        Source/tailsoncale/SystemAudioCapture.h
+        Source/tailsoncale/TailscaleStatus.cpp
+        Source/tailsoncale/TailscaleStatus.h
+        Source/tailsoncale/TailnetView.cpp
+        Source/tailsoncale/TailnetView.h
         Source/AutoUpdater.cpp
         Source/AutoUpdater.h
         Source/BeatToggleGrid.cpp
@@ -445,7 +460,6 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
         JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1
 	JUCE_USE_WINDOWS_MEDIA_FORMAT=1
         JUCE_LOAD_CURL_SYMBOLS_LAZILY=1
-        JUCE_ASIO=1
         JUCE_WASAPI=1
         JUCE_DIRECTSOUND=0
         JUCE_JACK=1
@@ -629,3 +643,20 @@ sono_add_custom_plugin_target(SonoBus SonoBus "${FormatsToBuild}" FALSE  "NBus")
 # add VSTi target
 sono_add_custom_plugin_target(SonoBusInst "SonoBusInstrument" "VST3" TRUE  "IBus")
 
+
+# ---- TailSONcale unit tests (no audio hardware / network needed) ----
+option(TAILSONCALE_BUILD_TESTS "Build TailSONcale unit tests" ON)
+if (TAILSONCALE_BUILD_TESTS)
+    juce_add_console_app(TailSONcaleTests PRODUCT_NAME "TailSONcaleTests")
+    juce_generate_juce_header(TailSONcaleTests)
+    target_sources(TailSONcaleTests PRIVATE
+        tests/TailSONcaleTests.cpp
+        Source/tailsoncale/TailscaleStatus.cpp
+        Source/tailsoncale/SystemAudioCapture.cpp)
+    target_compile_definitions(TailSONcaleTests PRIVATE
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        $<$<BOOL:${WIN32}>:_USE_MATH_DEFINES>)
+    target_link_libraries(TailSONcaleTests PRIVATE
+        juce::juce_core juce::juce_events juce::juce_data_structures juce::juce_audio_basics
+        juce::juce_recommended_config_flags)
+endif()
