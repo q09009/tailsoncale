@@ -137,7 +137,12 @@ public class SonoBusActivity   extends Activity
             try {
                 MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                 captureConsentPending = true;
-                startActivityForResult(mpm.createScreenCaptureIntent(), REQUEST_PLAYBACK_CAPTURE);
+                // Android 14+ offers "a single app" in the consent dialog, which would limit audio
+                // capture to that one app. Request the whole display so all apps' audio is shared.
+                Intent consent = (Build.VERSION.SDK_INT >= 34)
+                        ? mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+                        : mpm.createScreenCaptureIntent();
+                startActivityForResult(consent, REQUEST_PLAYBACK_CAPTURE);
             } catch (Exception e) {
                 captureConsentPending = false;
                 PlaybackCapture.reportState(PlaybackCapture.STATE_FAILED, e.toString());

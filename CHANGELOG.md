@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0] — Own version numbers (2026-12-14)
+
+First numbered TailSONcale release. Earlier entries below were unnumbered; they correspond roughly to 0.1 (MVP), 0.2 (simple UI, lower latency), 0.3 (auto-reconnect, device roles) and 0.4 (Korean UI, phone → PC).
+
+### Changed
+* TailSONcale has its own version (0.4.0, Android versionCode 400) instead of SonoBus 1.7.2 / 86, so app stores and Android detect updates. `scripts/set_version.py` updates every place the version is stored (see `docs/BUILD.md`).
+* Android 14+: the sharing consent asks for the whole screen, so audio from all apps is shared (choosing "single app" captured only that app). The screen itself is never recorded.
+* The inherited SonoBus update check is disabled (no automatic check, no menu item, no settings toggle): it looked at upstream SonoBus releases and would have offered to replace TailSONcale with SonoBus.
+
 ## [Unreleased] — Korean UI + phone → PC (2026-12-13)
 
 ### Added
