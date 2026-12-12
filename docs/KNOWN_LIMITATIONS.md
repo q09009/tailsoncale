@@ -4,7 +4,7 @@
 | Feature | Windows 10/11 | Android | Linux/macOS | iOS |
 |---|---|---|---|---|
 | Receive + play (incl. Bluetooth output) | yes | yes (reused SonoBus path) | yes (upstream) | yes (upstream) |
-| Send system audio | yes (WASAPI loopback) | Android 10+: other apps' media/game audio via AudioPlaybackCapture (consent each session; **untested on a real phone**) | Linux: yes (PulseAudio / PipeWire monitor, CI-tested only); macOS: not yet | not possible for other apps |
+| Send system audio | yes (WASAPI loopback) | Android 10+: other apps' media/game audio via AudioPlaybackCapture (consent each session; verified on a real phone; some apps block capture) | Linux: yes (PulseAudio / PipeWire monitor, CI-tested only); macOS: not yet | not possible for other apps |
 | Tailscale device list | yes (CLI) | **no** — the Tailscale Android app exposes no API to other apps; add devices by IP / MagicDNS name | yes (CLI, untested) | no |
 | Direct vs DERP display | yes (from `tailscale status`) | no | yes | no |
 
@@ -22,7 +22,8 @@
 * Captured audio still plays on the phone's own speaker/headset; Android cannot mute it for other apps.
 * TailSONcale's own playback is excluded (`excludeUid`), so audio received on the phone is not sent back.
 * The capture runs as a foreground service of type `mediaProjection`; the system shows its own casting indicator while sharing.
-* Implemented and built, but **not tested on a real phone** yet (see `docs/TESTING.md`).
+* Tested on a real phone (2026-12-13): Instagram, a music player and Blue Archive were shared; the **YouTube app** and **Minecraft** stayed silent. Android's built-in screen recorder *does* record the YouTube app's audio, so the most likely cause is the capture policy `ALLOW_CAPTURE_BY_SYSTEM`: the app allows only system apps (which hold the privileged `CAPTURE_AUDIO_OUTPUT` permission) to capture it, and an ordinary app like TailSONcale cannot get that permission. Confirmed: a third-party screen recorder gets no internal YouTube audio either (it only picked the speaker up through the microphone). Workaround for YouTube: play it in a browser (youtube.com) instead of the app — not yet verified. While sharing is on but silent, the phone's status line mentions that some apps block sharing.
+* How to tell whether an app blocks capture: the built-in screen recorder is **not** a valid check (it is a system app). Use a third-party screen recorder with internal audio (it is subject to the same rules as TailSONcale); if it is silent too, the app blocks capture by ordinary apps.
 
 ## Linux capture
 * Captures the monitor of the **default output** (`@DEFAULT_MONITOR@`) through `libpulse-simple.so.0`, loaded at runtime. Works with PulseAudio and with PipeWire via `pipewire-pulse` (default on current Ubuntu/Fedora). Without either, "Share this device's audio" shows an error; JACK-only / bare ALSA setups are not supported.
