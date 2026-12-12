@@ -9968,6 +9968,7 @@ bool SonobusAudioProcessor::setSystemAudioCaptureEnabled(bool enable)
         restartSystemCaptureIfNeeded(getSampleRate(), jmax(getBlockSize(), currSamplesPerBlock));
     } else {
         restartSystemCaptureIfNeeded(0, 0);
+        tailsoncale::SystemAudioCapture::releasePlatformSession();
     }
     return true;
 }
@@ -10520,6 +10521,12 @@ void SonobusAudioProcessor::tsRolesTick()
             setOutputDevice(false);
             return;
         }
+    }
+
+    if (isJoined() && mSystemCapture && mSystemCapture->hasFailed()) {
+        // the user declined the capture permission/consent or stopped sharing from the system UI
+        setJoined(false);
+        return;
     }
 
     if (isJoined() && !isSystemAudioCaptureEnabled() && !setSystemAudioCaptureEnabled(true)) {

@@ -5345,6 +5345,10 @@ bool SonobusAudioProcessorEditor::setupLocalisation(const String & overrideLang)
     if (overrideLang.isNotEmpty()) {
         displang = lang = overrideLang;
     }
+    else {
+        // TailSONcale: Korean is the default UI language; English etc. stay selectable in Options
+        displang = lang = "ko";
+    }
 
     LocalisedStrings::setCurrentMappings(nullptr);
 

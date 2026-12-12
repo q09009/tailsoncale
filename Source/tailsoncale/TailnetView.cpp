@@ -12,12 +12,15 @@ TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor 
     titleLabel.setFont (juce::Font (18.0f, juce::Font::bold));
     addAndMakeVisible (titleLabel);
 
-    tsStateLabel.setText ("Tailscale: checking...", juce::dontSendNotification);
+    tsStateLabel.setText (TRANS ("Tailscale: checking..."), juce::dontSendNotification);
     addAndMakeVisible (tsStateLabel);
 
     addAndMakeVisible (refreshButton);
     refreshButton.onClick = [this] { startStatusQuery(); };
 
+   #if JUCE_ANDROID
+    captureToggle.setButtonText (TRANS ("Share this phone's audio"));
+   #endif
     captureToggle.setEnabled (SystemAudioCapture::isSupported());
     captureToggle.setToggleState (processor.isSystemAudioCaptureEnabled(), juce::dontSendNotification);
     captureToggle.onClick = [this] {
@@ -33,11 +36,11 @@ TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor 
     addAndMakeVisible (approvalToggle);
 
     autoReconnectToggle.setToggleState (processor.getAutoReconnectEnabled(), juce::dontSendNotification);
-    autoReconnectToggle.setTooltip ("Devices you connected keep being reconnected until you disconnect them");
+    autoReconnectToggle.setTooltip (TRANS ("Devices you connected keep being reconnected until you disconnect them"));
     autoReconnectToggle.onClick = [this] { processor.setAutoReconnectEnabled (autoReconnectToggle.getToggleState()); };
     addAndMakeVisible (autoReconnectToggle);
 
-    addLabel.setText ("Add device (Tailscale IP or MagicDNS name):", juce::dontSendNotification);
+    addLabel.setText (TRANS ("Add device (Tailscale IP or MagicDNS name):"), juce::dontSendNotification);
     addAndMakeVisible (addLabel);
     addressEditor.setTextToShowWhenEmpty ("100.x.y.z or my-phone", juce::Colours::grey);
     addressEditor.onReturnKey = [this] { addButton.triggerClick(); };
@@ -48,7 +51,7 @@ TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor 
     };
     addAndMakeVisible (addButton);
 
-    devicesLabel.setText ("Devices", juce::dontSendNotification);
+    devicesLabel.setText (TRANS ("Devices"), juce::dontSendNotification);
     devicesLabel.setFont (juce::Font (15.0f, juce::Font::bold));
     addAndMakeVisible (devicesLabel);
 
@@ -144,7 +147,7 @@ void TailnetView::connectTo (const juce::String& hostOrIp, const juce::String& l
         juce::MessageManager::callAsync ([safe, ip, host, label, alive] {
             if (! alive->load() || safe == nullptr) return;
             if (ip.isEmpty()) {
-                (safe->embedded ? safe->tsStateLabel : safe->captureStatusLabel).setText ("Could not resolve " + host, juce::dontSendNotification);
+                (safe->embedded ? safe->tsStateLabel : safe->captureStatusLabel).setText (TRANS ("Could not resolve {host}").replace ("{host}", host), juce::dontSendNotification);
                 return;
             }
             // connecting to a device is an explicit approval of that device, and it is remembered
@@ -172,7 +175,7 @@ void TailnetView::startStatusQuery()
                 s = "Tailscale: " + st.error;
             else
                 s = "Tailscale: " + st.backendState
-                    + (st.self.hostName.isNotEmpty() ? "  |  this device: " + st.self.hostName + " " + st.self.primaryIp() : juce::String());
+                    + (st.self.hostName.isNotEmpty() ? "  |  " + TRANS ("this device:") + " " + st.self.hostName + " " + st.self.primaryIp() : juce::String());
             safe->tsStateLabel.setText (s, juce::dontSendNotification);
             safe->rebuildRows();
         });
@@ -182,18 +185,18 @@ void TailnetView::startStatusQuery()
 void TailnetView::updateCaptureLabel()
 {
     if (! SystemAudioCapture::isSupported()) {
-        captureStatusLabel.setText ("System audio capture is not available on this platform yet (receive only).", juce::dontSendNotification);
+        captureStatusLabel.setText (TRANS ("System audio capture is not available on this platform yet (receive only)."), juce::dontSendNotification);
         return;
     }
     const auto& cap = processor.getSystemAudioCapture();
     juce::String s;
     if (! processor.isSystemAudioCaptureEnabled())
-        s = "Off - the selected audio input is sent instead.";
+        s = TRANS ("Off - the selected audio input is sent instead.");
     else {
         s = cap.getModeDescription();
         if (cap.isRunning())
-            s << (cap.hasRecentSignal() ? "  |  audio playing" : "  |  silent")
-              << "  |  underruns " << cap.getUnderrunCount();
+            s << "  |  " << (cap.hasRecentSignal() ? TRANS ("audio playing") : TRANS ("silent"))
+              << "  |  " << TRANS ("underruns") << " " << cap.getUnderrunCount();
         auto err = cap.getLastError();
         if (err.isNotEmpty()) s << "\n" << err;
     }
@@ -220,8 +223,8 @@ void TailnetView::rebuildRows()
         row->name.setFont (juce::Font (14.0f, juce::Font::bold));
         row->detail.setText (detail, juce::dontSendNotification);
         row->detail.setFont (juce::Font (12.0f));
-        row->approve.setButtonText (isApproved ? "Revoke" : "Approve");
-        row->connect.setButtonText ("Connect");
+        row->approve.setButtonText (isApproved ? TRANS ("Revoke") : TRANS ("Approve"));
+        row->connect.setButtonText (TRANS ("Connect"));
         row->connect.setEnabled (canConnect && ip.isNotEmpty());
         row->approve.setEnabled (ip.isNotEmpty());
         juce::Component::SafePointer<TailnetView> safe (this);
@@ -241,14 +244,14 @@ void TailnetView::rebuildRows()
     for (auto& ip : lastPending) {
         juce::String name = ip;
         for (auto& peer : status.peers) if (peer.ips.contains (ip)) name = peer.hostName;
-        addRow ("Wants to connect: " + name, ip + "  -  approve, then it can reconnect", ip, false, false);
+        addRow (TRANS ("Wants to connect:") + " " + name, ip + "  -  " + TRANS ("approve, then it can reconnect"), ip, false, false);
     }
 
     juce::StringArray shown;
     for (auto& peer : status.peers) {
         auto ip = peer.primaryIp();
         shown.add (ip);
-        juce::String d = ip + "  |  " + (peer.online ? "online" : "offline");
+        juce::String d = ip + "  |  " + (peer.online ? TRANS ("online") : TRANS ("offline"));
         if (peer.online) d << "  |  " << peer.connectionType();
         if (peer.os.isNotEmpty()) d << "  |  " << peer.os;
         addRow (peer.hostName, d, ip, approved.contains (ip), peer.online);
@@ -256,7 +259,7 @@ void TailnetView::rebuildRows()
     // approved devices that are not in the tailscale list (no CLI on this platform, or manual entry)
     for (auto& ip : approved)
         if (! shown.contains (ip))
-            addRow (ip, "approved (added manually)", ip, true, true);
+            addRow (ip, TRANS ("approved (added manually)"), ip, true, true);
 
     resized();
 }

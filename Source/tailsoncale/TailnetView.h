@@ -42,12 +42,12 @@ private:
     const bool embedded;
 
     ::juce::Label titleLabel, tsStateLabel, captureStatusLabel, devicesLabel, addLabel, pendingLabel;
-    ::juce::ToggleButton captureToggle { "Share this computer's system audio" };
-    ::juce::ToggleButton approvalToggle { "Only accept approved devices" };
-    ::juce::ToggleButton autoReconnectToggle { "Reconnect automatically (sleep, restart, network change)" };
-    ::juce::TextButton refreshButton { "Refresh" };
+    ::juce::ToggleButton captureToggle { TRANS ("Share this computer's system audio") };
+    ::juce::ToggleButton approvalToggle { TRANS ("Only accept approved devices") };
+    ::juce::ToggleButton autoReconnectToggle { TRANS ("Reconnect automatically (sleep, restart, network change)") };
+    ::juce::TextButton refreshButton { TRANS ("Refresh") };
     ::juce::TextEditor addressEditor;
-    ::juce::TextButton addButton { "Connect" };
+    ::juce::TextButton addButton { TRANS ("Connect") };
 
     ::juce::Viewport viewport;
     Component rowContainer;

@@ -4,7 +4,7 @@
 | Feature | Windows 10/11 | Android | Linux/macOS | iOS |
 |---|---|---|---|---|
 | Receive + play (incl. Bluetooth output) | yes | yes (reused SonoBus path) | yes (upstream) | yes (upstream) |
-| Send system audio | yes (WASAPI loopback) | **not yet** (needs MediaProjection + AudioPlaybackCapture, Android 10+, only apps that allow capture) | Linux: yes (PulseAudio / PipeWire monitor, CI-tested only); macOS: not yet | not possible for other apps |
+| Send system audio | yes (WASAPI loopback) | Android 10+: other apps' media/game audio via AudioPlaybackCapture (consent each session; **untested on a real phone**) | Linux: yes (PulseAudio / PipeWire monitor, CI-tested only); macOS: not yet | not possible for other apps |
 | Tailscale device list | yes (CLI) | **no** — the Tailscale Android app exposes no API to other apps; add devices by IP / MagicDNS name | yes (CLI, untested) | no |
 | Direct vs DERP display | yes (from `tailscale status`) | no | yes | no |
 
@@ -13,6 +13,15 @@
 * Loopback **does not mute local speakers**. "Remote only" output (PC silent, audio only on phone) needs either muting the PC's output device or a virtual audio device; not implemented.
 * Only the *default* render device is captured (process loopback captures all render endpoints mixed for non-excluded processes).
 * DRM-protected playback that Windows excludes from capture stays silent; this is intended and not bypassed.
+
+## Android capture
+* Needs **Android 10 (API 29)** or later. On older versions Join stays disabled (receive/output only).
+* Uses the official AudioPlaybackCapture API: the user grants the microphone permission once and confirms the system *start recording/casting* dialog **each time sharing starts** (each Join, or app start while joined). Android offers no way to keep that consent; declining or tapping *stop sharing* in the status bar leaves Join with a message.
+* Only audio with usage **media, game or unknown** is captured. Apps that opt out (`allowAudioPlaybackCapture="false"`, or `ALLOW_CAPTURE_BY_NONE`), apps targeting Android 9 or lower that do not opt in, phone calls and **DRM-protected audio are never captured** — they stay silent; this is not bypassed. Many streaming apps opt out.
+* Captured audio still plays on the phone's own speaker/headset; Android cannot mute it for other apps.
+* TailSONcale's own playback is excluded (`excludeUid`), so audio received on the phone is not sent back.
+* The capture runs as a foreground service of type `mediaProjection`; the system shows its own casting indicator while sharing.
+* Implemented and built, but **not tested on a real phone** yet (see `docs/TESTING.md`).
 
 ## Linux capture
 * Captures the monitor of the **default output** (`@DEFAULT_MONITOR@`) through `libpulse-simple.so.0`, loaded at runtime. Works with PulseAudio and with PipeWire via `pipewire-pulse` (default on current Ubuntu/Fedora). Without either, "Share this device's audio" shows an error; JACK-only / bare ALSA setups are not supported.
@@ -40,7 +49,7 @@
 * **Not tested on real devices yet.** Covered by unit tests (presence/claims/join decision) and a Windows launch test only.
 * Presence answers expose this device's name, role and whether it can send to every device on the tailnet that runs TailSONcale (only Tailscale addresses are answered; blocked addresses are ignored). No audio and no credentials are in it.
 * Device discovery needs a target list: on Windows/Linux the `tailscale` CLI lists tailnet peers. On Android the tailnet cannot be listed by apps, so the phone only learns about devices that query it, that it has approved, or that were added by IP. The phone as *output* works because joined computers query it; set it as output first.
-* Android cannot **Join** (send) yet — system capture on Android is not implemented.
+* Android can **Join** on Android 10+ (see *Android capture*); older Android versions are output-only.
 * Two devices turning output on within the same second: the claim with the later timestamp (then the higher random id) wins; device clocks that are minutes apart can make the "newest" choice surprising, but never leave two outputs.
 * Moving the output takes up to ~3–10 s for joined devices to follow (query interval + staleness).
 * While output or joined, a device sends only to its target. A device that is neither keeps the classic SonoBus behavior (Settings → Advanced).

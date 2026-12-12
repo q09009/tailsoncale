@@ -14,8 +14,8 @@ It is a free, GPL-licensed fork of [SonoBus](https://github.com/sonosaurus/sonob
 
 | | Windows 10/11 | Android |
 |---|---|---|
-| Share system audio | ✅ WASAPI loopback (does not re-capture its own output) | ⬜ planned |
-| Receive & play (incl. Bluetooth) | ✅ | ✅ built, not yet verified on a phone |
+| Share system audio | ✅ WASAPI loopback (does not re-capture its own output) | 🟨 Android 10+ media/game audio of apps that allow capture (consent each time; not yet verified on a phone) |
+| Receive & play (incl. Bluetooth) | ✅ | ✅ verified (Windows → Android → Galaxy Buds) |
 | Tailnet device list | ✅ via `tailscale status` | manual IP / MagicDNS name |
 
 Read [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) before use, and [docs/TESTING.md](docs/TESTING.md) for what has and has not been tested.
@@ -25,7 +25,7 @@ Read [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) before use, and [doc
 1. Install Tailscale on every device and log in to the same tailnet.
 2. Install TailSONcale on every device. It listens on UDP **11000** (tailnet addresses only for the device-role messages).
 3. On the device you listen on (e.g. the phone with the earbuds) tick **Use this device as the output**. Only one device is the output; turning it on elsewhere moves it.
-4. On every computer you want to hear, press **Join**. The output asks once *"X wants to join"* → **Allow**. From then on it is automatic, also after restarts.
+4. On every computer (or Android 10+ phone) you want to hear, press **Join** (a phone asks for screen/audio capture consent). The output asks once *"X wants to join"* → **Allow**. From then on it is automatic, also after restarts.
 5. Play music on the joined computers.
 
 The home screen lists the devices on your tailnet with their role (Output / Joined / TailSONcale open / Online / Offline). On the output, joined devices get a volume slider and mute. **Settings** has manual add by IP / MagicDNS name, approvals, auto-reconnect, audio settings and **Advanced** (the full SonoBus mixer).
