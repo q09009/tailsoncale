@@ -8,6 +8,7 @@
 
 ### Changed
 * The Tailnet panel is now the Devices tab of the simple screen (the callout from the SonoBus title bar was removed).
+* New TailSONcale app icon (headphones + device dots, source `images/tailsoncale_icon.svg`) for Windows (`ICON_BIG`/`ICON_SMALL`) and Android (launcher, round, adaptive foreground/background, notification icon).
 
 ### Verified
 * User test on real hardware: Windows → Android → Galaxy Buds works without audible artifacts; ~700 ms latency.

@@ -159,8 +159,8 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
         BUNDLE_ID "com.Sonosaurus.SonoBus"
         MICROPHONE_PERMISSION_ENABLED TRUE
         
-        ICON_BIG "images/sonobus_icon_mac_1024.png"
-        ICON_SMALL "images/sonobus_icon_mac_256.png"
+        ICON_BIG "images/tailsoncale_icon_1024.png"
+        ICON_SMALL "images/tailsoncale_icon_256.png"
         NEEDS_WEB_BROWSER FALSE
         VST2_CATEGORY "${vst2cat}"
         VST3_CATEGORIES "${vst3cats}"
