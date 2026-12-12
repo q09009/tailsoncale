@@ -319,6 +319,7 @@ struct SonobusAudioProcessor::RemotePeer {
     int64_t lastDropCount = 0;
     double lastNetBufDecrTime = 0;
     float netBufAutoBaseline = 0.0f;
+    float tsBufferFloorMs = 0.0f; // TailSONcale: the buffer the user chose; auto-decrease never goes below it
     bool autoNetbufInitCompleted = false;
     bool latencyMatched = false;
     bool resetSafetyMuted = true;
@@ -4076,7 +4077,8 @@ int32_t SonobusAudioProcessor::handleSinkEvents(const aoo_event ** events, int32
                     const float nodropsthresh = 10.0; // no drops in 10 seconds
                     const float adjustlimit = 10; // don't adjust more often than once every 10 seconds
 
-                    if (peer->lastNetBufDecrTime > 0 && peer->buffertimeMs > peer->netBufAutoBaseline && !peer->latencyMatched) {
+                    const float floorMs = std::max(peer->netBufAutoBaseline, peer->tsBufferFloorMs);
+                    if (peer->lastNetBufDecrTime > 0 && peer->buffertimeMs > floorMs && !peer->latencyMatched) {
                         double deltatime = (nowtime - peer->lastNetBufDecrTime) * 1e-3;
                         double deltadroptime = (nowtime - peer->lastDroptime) * 1e-3;
                         if (deltatime > adjustlimit) {
@@ -4086,7 +4088,7 @@ int32_t SonobusAudioProcessor::handleSinkEvents(const aoo_event ** events, int32
                                 float adjms = 1000.0f * currSamplesPerBlock / getSampleRate();
                                 peer->buffertimeMs -= adjms;
 
-                                peer->buffertimeMs = std::max(peer->buffertimeMs, peer->netBufAutoBaseline);
+                                peer->buffertimeMs = std::max(peer->buffertimeMs, floorMs);
 
                                 peer->totalEstLatency = peer->smoothPingTime.xbar + 2*peer->buffertimeMs + (1e3*currSamplesPerBlock/getSampleRate());
                                 peer->oursink->set_buffersize(peer->buffertimeMs);
@@ -5299,6 +5301,7 @@ void SonobusAudioProcessor::setRemotePeerBufferTime(int index, float bufferMs)
     if (index >= 0 && index < mRemotePeers.size()) {
         RemotePeer * remote = mRemotePeers.getUnchecked(index);
         remote->buffertimeMs = bufferMs;
+        remote->tsBufferFloorMs = bufferMs;
         remote->totalEstLatency = remote->smoothPingTime.xbar + 2*remote->buffertimeMs + (1e3*currSamplesPerBlock/getSampleRate());
         remote->oursink->set_buffersize(remote->buffertimeMs); // ms
         remote->echosink->set_buffersize(remote->buffertimeMs);
@@ -6037,6 +6040,7 @@ SonobusAudioProcessor::RemotePeer * SonobusAudioProcessor::doAddRemotePeerIfNece
         if (retpeer->autosizeBufferMode == AutoNetBufferModeInitAuto) {
             retpeer->buffertimeMs = 0;
         }
+        retpeer->tsBufferFloorMs = retpeer->buffertimeMs;
 
         retpeer->resetSafetyMuted = retpeer->buffertimeMs < 3.0f;
         retpeer->blockedUs = false;
@@ -6225,8 +6229,9 @@ bool SonobusAudioProcessor::findAndLoadCacheForPeer(RemotePeer * retpeer)
     
     if (found != mPeerStateCacheMap.end()) {
         const PeerStateCache & cache = found->second;
-        retpeer->autosizeBufferMode = (AutoNetBufferMode) cache.netbufauto;
-        retpeer->buffertimeMs = cache.netbuf;
+        // TailSONcale: do not restore the cached jitter buffer / mode. An auto-grown buffer from a
+        // past session would otherwise come back on every reconnect and latency only ever grows.
+        // New connections start from the receive buffer chosen in the simple view.
         retpeer->formatIndex = cache.sendFormat;
         retpeer->numChanGroups = cache.numChanGroups; // restore this?
         retpeer->gain = cache.mainGain;
@@ -8825,6 +8830,8 @@ void SonobusAudioProcessor::setStateInformationWithOptions (const void* data, in
 
         // don't recover main solo
         mState.getParameter(paramMainMonitorSolo)->setValueNotifyingHost(0.0f);
+
+        migrateTailSONcaleNetbufDefaults();
         
         if (mFreshInit) {
             // only do initial auto reconnect on the first state restore
@@ -9825,7 +9832,7 @@ void SonobusAudioProcessor::restartSystemCaptureIfNeeded(double sampleRate, int 
     }
     if (sampleRate <= 0 || blockSize <= 0) return;
 
-    const bool same = mSystemCapture->isRunning() && sampleRate == mSysCaptureSampleRate && blockSize <= mSysCaptureBlockSize;
+    const bool same = mSystemCapture->isRunning() && sampleRate == mSysCaptureSampleRate && blockSize == mSysCaptureCurBlock;
     if (same) return;
 
     // the audio thread must not touch the fifo while it is re-prepared
@@ -9836,7 +9843,8 @@ void SonobusAudioProcessor::restartSystemCaptureIfNeeded(double sampleRate, int 
         mSysCaptureBuffer.setSize(2, jmax(blockSize, 4096), false, true, false);
         mSysCaptureSampleRate = sampleRate;
         mSysCaptureBlockSize = mSysCaptureBuffer.getNumSamples();
-        mSystemCapture->start(sampleRate, mSysCaptureBlockSize);
+        mSysCaptureCurBlock = blockSize;
+        mSystemCapture->start(sampleRate, mSysCaptureBlockSize, blockSize);
     }
     mSysCaptureReadable = true;
 }
@@ -9960,5 +9968,31 @@ bool SonobusAudioProcessor::getUseSimpleView() const
 void SonobusAudioProcessor::setUseSimpleView(bool flag)
 {
     mGlobalState.setProperty(tsSimpleViewKey, flag, nullptr);
+    storeGlobalState();
+}
+
+void SonobusAudioProcessor::setReceiveBufferMs(float ms)
+{
+    ms = jlimit(0.0f, (float) (mMaxBufferTime.get() * 1000.0), ms);
+    if (auto * p = mState.getParameter(paramDefaultNetbufMs))
+        p->setValueNotifyingHost(p->convertTo0to1(ms * 0.001f));
+    setDefaultAutoresizeBufferMode(AutoNetBufferModeAutoFull);
+
+    const int count = getNumberRemotePeers();
+    for (int i = 0; i < count; ++i) {
+        setRemotePeerAutoresizeBufferMode(i, AutoNetBufferModeAutoFull);
+        setRemotePeerBufferTime(i, ms);
+    }
+}
+
+static const Identifier tsNetbufMigratedKey ("tsAdaptiveNetbuf");
+
+void SonobusAudioProcessor::migrateTailSONcaleNetbufDefaults()
+{
+    // builds before this one saved "Auto Up" (grow only) as the default buffer mode
+    if ((bool) mGlobalState.getProperty(tsNetbufMigratedKey, false)) return;
+    if (defaultAutoNetbufMode == AutoNetBufferModeAutoIncreaseOnly)
+        setDefaultAutoresizeBufferMode(AutoNetBufferModeAutoFull);
+    mGlobalState.setProperty(tsNetbufMigratedKey, true, nullptr);
     storeGlobalState();
 }

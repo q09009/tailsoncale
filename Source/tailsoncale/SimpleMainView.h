@@ -81,6 +81,9 @@ private:
     ::juce::Label masterLabel;
     ::juce::Slider masterSlider { ::juce::Slider::LinearHorizontal, ::juce::Slider::NoTextBox };
     ::juce::TextButton masterMute { "Mute all" };
+    ::juce::Label bufferLabel, bufferHint;
+    ::juce::ComboBox bufferBox;
+    void updateBufferBox();
     std::unique_ptr<::juce::AudioProcessorValueTreeState::SliderAttachment> masterAttachment;
     std::unique_ptr<::juce::AudioProcessorValueTreeState::ButtonAttachment> masterMuteAttachment;
 

@@ -30,8 +30,10 @@ public:
     static bool isSupported();
 
     /** Start capturing at the given sample rate (format conversion done by the OS).
-        maxBlockSize is the largest block that read() will be asked for. */
-    bool start (double sampleRate, int maxBlockSize);
+        maxBlockSize is the largest block that read() will be asked for, blockSize the block
+        size actually in use (0 = same as maxBlockSize). The queued audio, which adds directly
+        to the end-to-end latency, is kept near 40 ms + blockSize. */
+    bool start (double sampleRate, int maxBlockSize, int blockSize = 0);
     void stop();
 
     bool isRunning() const { return running.load(); }

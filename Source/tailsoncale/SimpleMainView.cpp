@@ -49,6 +49,9 @@ namespace {
         g.setColour (c);
         g.fillEllipse (area.withSizeKeepingCentre (8, 8).toFloat());
     }
+
+    struct BufferPreset { int id; const char* name; int ms; };
+    const BufferPreset receiveBufferPresets[] = { { 1, "Stable", 250 }, { 2, "Balanced", 150 }, { 3, "Low", 80 } };
 }
 
 //==============================================================================
@@ -125,6 +128,25 @@ SimpleMainView::SimpleMainView (SonobusAudioProcessor& p) : processor (p)
     masterMute.setColour (juce::TextButton::buttonOnColourId, mutedColour);
     masterMute.setTooltip ("Mute everything received from other devices");
     addAndMakeVisible (masterMute);
+
+    bufferLabel.setText ("Delay", juce::dontSendNotification);
+    styleLabel (bufferLabel, 14.0f, true, textColour);
+    addAndMakeVisible (bufferLabel);
+    for (const auto& preset : receiveBufferPresets)
+        bufferBox.addItem (juce::String (preset.name) + " - " + juce::String (preset.ms) + " ms", preset.id);
+    bufferBox.setTooltip ("Receive buffer for audio from other devices. Smaller = less delay, but a weak Wi-Fi "
+                          "connection may cause dropouts. It grows by itself on dropouts and comes back once stable.");
+    bufferBox.onChange = [this] {
+        for (const auto& preset : receiveBufferPresets)
+            if (preset.id == bufferBox.getSelectedId())
+                processor.setReceiveBufferMs ((float) preset.ms);
+        updateBufferBox();
+    };
+    addAndMakeVisible (bufferBox);
+    styleLabel (bufferHint, 12.0f, false, dimTextColour);
+    bufferHint.setMinimumHorizontalScale (0.7f);
+    addAndMakeVisible (bufferHint);
+    updateBufferBox();
 
     auto& vts = processor.getValueTreeState();
     masterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (vts, SonobusAudioProcessor::paramWet, masterSlider);
@@ -211,13 +233,19 @@ void SimpleMainView::layoutHome (juce::Rectangle<int> r)
     }
     r.removeFromTop (10);
 
-    masterCardBounds = r.removeFromBottom (52);
+    masterCardBounds = r.removeFromBottom (92);
     {
         auto c = masterCardBounds.reduced (12, 10);
-        masterMute.setBounds (c.removeFromRight (84));
-        c.removeFromRight (8);
-        masterLabel.setBounds (c.removeFromLeft (62));
-        masterSlider.setBounds (c);
+        auto row = c.removeFromTop (32);
+        masterMute.setBounds (row.removeFromRight (84));
+        row.removeFromRight (8);
+        masterLabel.setBounds (row.removeFromLeft (62));
+        masterSlider.setBounds (row);
+        c.removeFromTop (8);
+        bufferLabel.setBounds (c.removeFromLeft (62));
+        bufferBox.setBounds (c.removeFromLeft (juce::jmin (200, c.getWidth())));
+        c.removeFromLeft (8);
+        bufferHint.setBounds (c);
     }
     r.removeFromBottom (10);
 
@@ -245,7 +273,8 @@ void SimpleMainView::showPage (Page p)
     devicesTab.setToggleState (! home, juce::dontSendNotification);
 
     for (auto* c : std::initializer_list<Component*> { &shareToggle, &shareStatus, &qualityLabel, &devicesHeader,
-                                                             &addDeviceButton, &peerViewport, &masterLabel, &masterSlider, &masterMute })
+                                                             &addDeviceButton, &peerViewport, &masterLabel, &masterSlider, &masterMute,
+                                                             &bufferLabel, &bufferBox, &bufferHint })
         c->setVisible (home);
     emptyLabel.setVisible (home && peerRows.isEmpty() && pendingRows.isEmpty());
 
@@ -270,7 +299,7 @@ void SimpleMainView::timerCallback()
     else
         updatePeerRows();
 
-    if (tick % 4 == 0) updateCapture();
+    if (tick % 4 == 0) { updateCapture(); updateBufferBox(); }
     if (tick % 40 == 0) startStatusQuery(); // tailscale state every 10 s
 }
 
@@ -305,6 +334,20 @@ void SimpleMainView::updateHeader()
         s = "Tailscale: " + status.backendState;
     tsState.setText (s, juce::dontSendNotification);
     repaint();
+}
+
+void SimpleMainView::updateBufferBox()
+{
+    const int ms = juce::roundToInt (processor.getReceiveBufferMs());
+    int id = 0;
+    for (const auto& preset : receiveBufferPresets)
+        if (preset.ms == ms) id = preset.id;
+
+    if (bufferBox.indexOfItemId (99) >= 0) bufferBox.changeItemText (99, "Custom - " + juce::String (ms) + " ms");
+    else if (id == 0) bufferBox.addItem ("Custom - " + juce::String (ms) + " ms", 99);
+    bufferBox.setItemEnabled (99, false);
+    bufferBox.setSelectedId (id != 0 ? id : 99, juce::dontSendNotification);
+    bufferHint.setText ("set on the device you listen on", juce::dontSendNotification);
 }
 
 void SimpleMainView::updateCapture()

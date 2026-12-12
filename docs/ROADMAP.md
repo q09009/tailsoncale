@@ -13,10 +13,10 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 * ✅ Direct connect by Tailscale IP / MagicDNS name, fixed port 11000
 * ✅ Android Bluetooth output — via OS default routing; verified with Galaxy Buds
 * ✅ PCM 16-bit default, Opus selectable
-* ✅ 250 ms default jitter buffer, auto-increase
+* ✅ 250 ms default jitter buffer, adaptive (grows on dropouts, shrinks back), Delay presets 250/150/80 ms
 * ✅ Device approval (allow-list + pending)
 * ✅ Basic UI: simple main screen with per-device volume/mute, master volume, sharing toggle
-* ⬜ Latency: analyse the measured ~700 ms (buffer growth, device buffers)
+* 🟨 Latency: ~700 ms analysed — capture queue fixed (−85 ms), buffer no longer only grows, Delay presets added; re-measurement on real hardware pending
 
 ## Phase 2 — Multi-device
 * 🟡 multiple senders + mixing (engine supports it; not tested)

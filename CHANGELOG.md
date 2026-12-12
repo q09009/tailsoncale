@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] — Lower latency (2026-12-13)
+
+### Changed
+* Capture FIFO target was 40 ms + the 4096-frame allocation size (~125 ms queued); it is now 40 ms + the actual audio block, saving ~85 ms on the sending PC. The capture thread polls every 10 ms (was 50 ms).
+* Receive buffer mode default is now **Auto** (grows on dropouts, shrinks back after 10 s without drops) instead of *auto-increase only*, which never shrank during a session. It never shrinks below the chosen value. Existing installs are migrated once.
+* A device's grown buffer is no longer restored from the per-peer cache on reconnect.
+
+### Added
+* **Delay** choice on the simple screen: Stable 250 ms (default) / Balanced 150 ms / Low 80 ms. It sets the receive buffer on the device it is changed on (the listening device), for new and current connections.
 ## [Unreleased] — Simple main screen (2026-12-12)
 
 ### Added

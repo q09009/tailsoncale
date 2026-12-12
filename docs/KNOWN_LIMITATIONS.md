@@ -22,7 +22,7 @@
 * Port 11000 must be free. If taken, SonoBus binds the next free port and peers must use `ip:port` — the Devices tab only connects to 11000.
 
 ## Audio
-* Total latency is dominated by the jitter buffer (250 ms default) plus Bluetooth (~150–250 ms for A2DP); the Bluetooth part is outside TailSONcale.
+* Total latency is dominated by the jitter buffer (250 ms default; 150 / 80 ms presets, set on the listening device) plus Bluetooth (~150–250 ms for A2DP); the Bluetooth part is outside TailSONcale. Lower presets can drop out on weak Wi-Fi; the buffer then grows automatically and shrinks back after 10 s without drops.
 * PCM 16-bit stereo 48 kHz ≈ 1.6 Mbit/s per stream. Over a DERP relay or mobile data choose Opus (≥128 kbps/ch).
 
 ## UI

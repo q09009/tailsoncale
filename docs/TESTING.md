@@ -33,7 +33,7 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | Test | Result |
 |---|---|
 | Windows PC → Android phone → Galaxy Buds, music playback | **works** — no crackle, dropouts or pops reported |
-| End-to-end latency (YouTube latency test video, by ear) | **~700 ms** — above the 0.3–0.6 s estimate; not yet analysed (jitter buffer auto-increase is a suspect) |
+| End-to-end latency (YouTube latency test video, by ear) | **~700 ms** — above the 0.3–0.6 s estimate. Causes found: ~85 ms extra capture queue, buffer mode that only grew. Fixed in the "Lower latency" change; re-measure with each Delay preset (set on the phone) and note dropouts |
 
 ## Simple main screen (2026-12-12)
 
