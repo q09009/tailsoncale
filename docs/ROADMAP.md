@@ -34,7 +34,8 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 * ⬜ silence suppression on the wire, battery tuning, adaptive buffer improvements, 8 h soak tests
 
 ## Phase 5 — Cross-platform
-* ⬜ Linux capture (PipeWire/Pulse monitor), macOS (ScreenCaptureKit audio, 13+), iOS receive-only
+* 🟡 Linux sender: PulseAudio/PipeWire monitor capture implemented, CI build + capture test on Ubuntu 24.04; real desktop test pending
+* ⬜ macOS (ScreenCaptureKit audio, 13+), iOS receive-only, Linux packaging (AppImage/.deb)
 
 ## UI redesign (cross-phase)
 * 🟡 minimal main screen — done: Tailscale state, share toggle + status, send quality, device list with per-device volume/mute/disconnect and live stats, approvals, master volume/mute, Devices tab, Advanced (full SonoBus UI) switch. Missing: current output device name

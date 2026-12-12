@@ -4,7 +4,7 @@
 | Feature | Windows 10/11 | Android | Linux/macOS | iOS |
 |---|---|---|---|---|
 | Receive + play (incl. Bluetooth output) | yes | yes (reused SonoBus path) | yes (upstream) | yes (upstream) |
-| Send system audio | yes (WASAPI loopback) | **not yet** (needs MediaProjection + AudioPlaybackCapture, Android 10+, only apps that allow capture) | not yet | not possible for other apps |
+| Send system audio | yes (WASAPI loopback) | **not yet** (needs MediaProjection + AudioPlaybackCapture, Android 10+, only apps that allow capture) | Linux: yes (PulseAudio / PipeWire monitor, CI-tested only); macOS: not yet | not possible for other apps |
 | Tailscale device list | yes (CLI) | **no** — the Tailscale Android app exposes no API to other apps; add devices by IP / MagicDNS name | yes (CLI, untested) | no |
 | Direct vs DERP display | yes (from `tailscale status`) | no | yes | no |
 
@@ -13,6 +13,13 @@
 * Loopback **does not mute local speakers**. "Remote only" output (PC silent, audio only on phone) needs either muting the PC's output device or a virtual audio device; not implemented.
 * Only the *default* render device is captured (process loopback captures all render endpoints mixed for non-excluded processes).
 * DRM-protected playback that Windows excludes from capture stays silent; this is intended and not bypassed.
+
+## Linux capture
+* Captures the monitor of the **default output** (`@DEFAULT_MONITOR@`) through `libpulse-simple.so.0`, loaded at runtime. Works with PulseAudio and with PipeWire via `pipewire-pulse` (default on current Ubuntu/Fedora). Without either, "Share this device's audio" shows an error; JACK-only / bare ALSA setups are not supported.
+* The monitor **includes TailSONcale's own playback** (Pulse has no per-process exclusion). Do not play received audio on the same Linux machine while sharing it, or it echoes back to the sender. The status line warns about this.
+* Changing the default output while sharing is not followed until sharing is toggled off/on.
+* Tested only in CI (headless PulseAudio, null sink + 440 Hz tone); not yet on a real desktop session with PipeWire.
+* Upstream SonoBus provides the Linux receive side; the TailSONcale simple screen on Linux has only been compiled, not looked at.
 
 ## Networking
 * After approving a pending device, the *sender* has to press **Connect** again (approval does not auto-accept the original attempt).

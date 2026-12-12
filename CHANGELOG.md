@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] — Linux sender (2026-12-12)
+
+### Added
+* Linux system audio capture: records the default output's monitor via PulseAudio / PipeWire (`pipewire-pulse`), `libpulse-simple` loaded at runtime (no build dependency). The capture includes this device's own playback; the UI warns about echo.
+* Linux CI (`.github/workflows/linux.yml`): build, unit tests, capture test with a headless PulseAudio sine source, binary artifact.
+* `TailSONcaleTests --capture-smoke --expect-signal` fails when only silence was captured.
+
 ## [Unreleased] — Lower latency (2026-12-13)
 
 ### Changed

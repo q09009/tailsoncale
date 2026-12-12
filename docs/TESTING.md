@@ -43,6 +43,17 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | Devices tab, Advanced ↔ Simple view switching, peer rows with live peers | **not checked visually** (needs interaction with real peers; see manual steps below) |
 | Android APK with simple screen | builds (arm64-v8a + x86_64); **not run on a phone yet** |
 
+## Linux (CI, 2026-12-12, GitHub Actions ubuntu-24.04)
+
+| Test | Result |
+|---|---|
+| Build `SonoBus_Standalone` + `TailSONcaleTests` (GCC) | success, first try |
+| Unit tests | **PASS, 9 groups / 42 checks** |
+| `--capture-smoke --expect-signal` with headless PulseAudio, null sink as default, `module-sine` 440 Hz | mode **PulseAudio/PipeWire monitor**, peak **0.50**, 0 underruns, drift ratio 1.0007, 97/300 blocks with audio (audio started late in the 3 s window on the CI VM; cause not investigated) |
+| Real desktop (PipeWire), Linux → Android playback | **not tested** |
+
+Manual Linux sender check: build per `docs/BUILD.md`, play music, run `--capture-smoke` (expect a non-zero peak), then start `sonobus`, enable *Share this device's audio* and connect to the phone as in the Windows procedure below. Do not play the phone's stream back on the Linux machine (it would be re-captured).
+
 ## Not tested (no hardware available)
 
 * Android screen off playback, Doze
