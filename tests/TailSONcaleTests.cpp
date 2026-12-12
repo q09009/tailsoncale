@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPLv3-or-later
 // TailSONcale unit tests + optional hardware smoke test.
 //   TailSONcaleTests                 -> unit tests (no audio hardware, no network)
-//   TailSONcaleTests --capture-smoke -> starts real WASAPI loopback capture for 3 s and reports
+//   TailSONcaleTests --capture-smoke -> starts real system audio capture for 3 s and reports
+//                                       (add --expect-signal to fail when only silence was captured)
 
 #include <JuceHeader.h>
 #include "../Source/tailsoncale/CaptureFifo.h"
@@ -165,7 +166,7 @@ public:
 static CaptureFifoTests captureFifoTests;
 static TailscaleStatusTests tailscaleStatusTests;
 
-static int captureSmoke()
+static int captureSmoke (bool expectSignal)
 {
     juce::ScopedJuceInitialiser_GUI init;
     SystemAudioCapture cap;
@@ -183,7 +184,8 @@ static int captureSmoke()
     std::printf ("mode: %s\nerror: %s\nblocks with captured audio: %d/300\npeak: %.4f\nunderruns: %d\ndrift ratio: %.6f\n",
                  cap.getModeDescription().toRawUTF8(), cap.getLastError().toRawUTF8(), produced, peak,
                  cap.getUnderrunCount(), cap.getDriftRatio());
-    const bool ok = cap.getMode() != SystemAudioCapture::Mode::None;
+    // with --expect-signal (something is known to be playing, e.g. in CI) silence counts as failure
+    const bool ok = cap.getMode() != SystemAudioCapture::Mode::None && (! expectSignal || (produced > 0 && peak > 0.01f));
     cap.stop();
     return ok ? 0 : 1;
 }
@@ -191,7 +193,7 @@ static int captureSmoke()
 int main (int argc, char** argv)
 {
     if (argc > 1 && juce::String (argv[1]) == "--capture-smoke")
-        return captureSmoke();
+        return captureSmoke (argc > 2 && juce::String (argv[2]) == "--expect-signal");
 
     juce::ScopedJuceInitialiser_GUI init;
     struct Runner : juce::UnitTestRunner {

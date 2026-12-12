@@ -366,7 +366,8 @@ void SimpleMainView::updateCapture()
             s = "Starting...";
         else
             s = juce::String (cap.hasRecentSignal() ? "Sharing - audio playing" : "Sharing - silent")
-                + (cap.getMode() == SystemAudioCapture::Mode::EndpointLoopback ? "  (fallback mode: may echo received audio)" : "");
+                + (cap.getMode() == SystemAudioCapture::Mode::EndpointLoopback ? "  (fallback mode: may echo received audio)"
+                   : cap.getMode() == SystemAudioCapture::Mode::MonitorSource ? "  (includes this device's playback: may echo received audio)" : "");
         auto err = cap.getLastError();
         if (err.isNotEmpty()) s << "  -  " << err;
     }
