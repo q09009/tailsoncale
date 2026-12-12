@@ -24,7 +24,7 @@ namespace BinaryData
     const int            localized_ja_txtSize = 52698;
 
     extern const char*   localized_ko_txt;
-    const int            localized_ko_txtSize = 54229;
+    const int            localized_ko_txtSize = 54375;
 
     extern const char*   localized_nl_txt;
     const int            localized_nl_txtSize = 45021;

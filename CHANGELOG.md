@@ -1,6 +1,11 @@
 # Changelog
 
-## [0.4.0] — Own version numbers (2026-12-14)
+## [0.4.1] — Android capture hint (2026-12-13)
+
+### Changed
+* Android: when sharing is on but silent, the status line says that some apps (e.g. the YouTube app) do not allow their audio to be shared. Android capture verified on a real phone.
+
+## [0.4.0] — Own version numbers (2026-12-13)
 
 First numbered TailSONcale release. Earlier entries below were unnumbered; they correspond roughly to 0.1 (MVP), 0.2 (simple UI, lower latency), 0.3 (auto-reconnect, device roles) and 0.4 (Korean UI, phone → PC).
 

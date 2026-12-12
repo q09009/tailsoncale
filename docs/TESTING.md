@@ -36,7 +36,7 @@ Needs two Windows PCs (A, B) and the phone (P), all on the tailnet, TailSONcale 
 
 ## Android capture manual test (phone → PC)
 
-Status: **not tested on a real phone.** Windows build + tests pass and the debug APK builds (2026-12-13).
+Status: **tested by the user on a real phone (2026-12-13), steps 1–4.** Audio from Instagram, a music player and Blue Archive played on the PC. The YouTube app and Minecraft stayed silent (likely `ALLOW_CAPTURE_BY_SYSTEM`: the built-in system screen recorder does capture the YouTube app — see `KNOWN_LIMITATIONS.md`; a third-party recorder check is pending). Steps 5–9 and the Android 14 whole-screen consent are not yet recorded.
 
 Needs a PC and an Android 10+ phone on the tailnet, TailSONcale running on both.
 1. PC: tick **Use this device as the output**.
