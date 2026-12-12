@@ -47,7 +47,7 @@ private:
     {
         ::juce::Label name, detail;
         ::juce::Slider volume { ::juce::Slider::LinearHorizontal, ::juce::Slider::NoTextBox };
-        ::juce::TextButton mute { "Mute" };
+        ::juce::TextButton mute { TRANS ("Mute") };
         ::juce::Colour dot;
         bool hasControls = false;
         void paint (::juce::Graphics& g) override;
@@ -57,7 +57,7 @@ private:
     struct ApprovalPopup : public Component
     {
         ::juce::Label text, hint;
-        ::juce::TextButton allow { "Allow" }, deny { "Deny" };
+        ::juce::TextButton allow { TRANS ("Allow") }, deny { TRANS ("Deny") };
         void paint (::juce::Graphics& g) override;
         void resized() override;
     };
@@ -82,16 +82,16 @@ private:
     const bool hasTailscaleCli;
 
     ::juce::Label title, tsState;
-    ::juce::TextButton settingsButton { "Settings" };
+    ::juce::TextButton settingsButton { TRANS ("Settings") };
 
     // ---- this device
     ::juce::Label deviceTitle, deviceName;
-    ::juce::ToggleButton outputToggle { "Use this device as the output (listen here)" };
-    ::juce::TextButton joinButton { "Join" };
+    ::juce::ToggleButton outputToggle { TRANS ("Use this device as the output (listen here)") };
+    ::juce::TextButton joinButton { TRANS ("Join") };
     ::juce::Label roleStatus, qualityLabel;
     ::juce::Label masterLabel;
     ::juce::Slider masterSlider { ::juce::Slider::LinearHorizontal, ::juce::Slider::NoTextBox };
-    ::juce::TextButton masterMute { "Mute" };
+    ::juce::TextButton masterMute { TRANS ("Mute") };
     ::juce::Label bufferLabel;
     ::juce::ComboBox bufferBox;
     std::unique_ptr<::juce::AudioProcessorValueTreeState::SliderAttachment> masterAttachment;
@@ -111,7 +111,7 @@ private:
 
     // ---- settings page
     std::unique_ptr<TailnetView> tailnetView;
-    ::juce::TextButton audioSettingsButton { "Audio settings" }, advancedButton { "Advanced (SonoBus mixer)" };
+    ::juce::TextButton audioSettingsButton { TRANS ("Audio settings") }, advancedButton { TRANS ("Advanced (SonoBus mixer)") };
 
     ::juce::Rectangle<int> deviceCardBounds;
 

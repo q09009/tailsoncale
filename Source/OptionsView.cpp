@@ -39,7 +39,7 @@ enum {
 void OptionsView::initializeLanguages()
 {
     // TODO smarter way of figuring out what languages are available
-    languages.add(TRANS("System Default Language")); languagesNative.add(""); codes.add("");
+    languages.add(TRANS("Default (Korean)")); languagesNative.add(""); codes.add("");
 
     languages.add(TRANS("English")); languagesNative.add("English"); codes.add("en");
     languages.add(TRANS("Spanish")); languagesNative.add(CharPointer_UTF8 ("espa\xc3\xb1ol")); codes.add("es");
