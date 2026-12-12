@@ -14,11 +14,13 @@ namespace tailsoncale {
 class TailnetView : public Component, private ::juce::Timer
 {
 public:
-    explicit TailnetView (SonobusAudioProcessor& p);
+    /** embedded = shown inside SimpleMainView: no title, no capture toggle (Home has those) */
+    explicit TailnetView (SonobusAudioProcessor& p, bool embedded = false);
     ~TailnetView() override;
 
     void resized() override;
     void paint (::juce::Graphics& g) override;
+    void visibilityChanged() override;
 
     /** asks the processor to connect to host (IP or MagicDNS name); approves it as well */
     void connectTo (const ::juce::String& hostOrIp, const ::juce::String& label);
@@ -37,6 +39,7 @@ private:
     };
 
     SonobusAudioProcessor& processor;
+    const bool embedded;
 
     ::juce::Label titleLabel, tsStateLabel, captureStatusLabel, devicesLabel, addLabel, pendingLabel;
     ::juce::ToggleButton captureToggle { "Share this computer's system audio" };

@@ -675,6 +675,17 @@ public:
     StringArray getAllApprovedAddresses() const;
     StringArray getPendingApprovalAddresses() const;
     void clearPendingApproval(const String & ipaddr);
+    String getApprovedAddressLabel(const String & ipaddr) const;
+
+    // UI mode: simple TailSONcale screen (default) or the full SonoBus mixer
+    bool getUseSimpleView() const;
+    void setUseSimpleView(bool flag);
+
+    // TailSONcale receive (jitter) buffer chosen in the simple view, in ms. Setting it makes it the
+    // default for new connections and applies it to all connected devices in adaptive mode:
+    // the buffer grows on dropouts and returns to this value once the network is stable again.
+    float getReceiveBufferMs() const { return (float) (mBufferTime.get() * 1000.0); }
+    void setReceiveBufferMs(float ms);
     
     class ClientListener {
     public:
@@ -1034,7 +1045,7 @@ private:
     Atomic<bool>   mAnythingSoloed  { false };
 
 
-    int defaultAutoNetbufMode = AutoNetBufferModeAutoIncreaseOnly; // TailSONcale: start at 250 ms, grow on dropouts, never shrink below
+    int defaultAutoNetbufMode = AutoNetBufferModeAutoFull; // TailSONcale: grow on dropouts, return to the chosen buffer once stable
     
     bool mChangingDefaultAudioCodecChangesAll = false;
     bool mChangingDefaultRecvAudioCodecChangesAll = false;
@@ -1283,7 +1294,9 @@ private:
     AudioBuffer<float> mSysCaptureBuffer;
     double mSysCaptureSampleRate = 0.0;
     int mSysCaptureBlockSize = 0;
+    int mSysCaptureCurBlock = 0;
     void restartSystemCaptureIfNeeded(double sampleRate, int blockSize);
+    void migrateTailSONcaleNetbufDefaults();
     mutable CriticalSection mPendingApprovalLock;
     StringArray mPendingApprovals;
     

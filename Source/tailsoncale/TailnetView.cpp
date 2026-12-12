@@ -6,7 +6,7 @@ namespace tailsoncale {
 
 static constexpr int tailsoncalePort = 11000;
 
-TailnetView::TailnetView (SonobusAudioProcessor& p) : processor (p)
+TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor (p), embedded (embedded_)
 {
     titleLabel.setText ("TailSONcale", juce::dontSendNotification);
     titleLabel.setFont (juce::Font (18.0f, juce::Font::bold));
@@ -54,6 +54,25 @@ TailnetView::TailnetView (SonobusAudioProcessor& p) : processor (p)
     updateCaptureLabel();
     startStatusQuery();
     startTimer (1000);
+
+    if (embedded)
+    {
+        titleLabel.setVisible (false);
+        captureToggle.setVisible (false);
+        captureStatusLabel.setVisible (false);
+    }
+}
+
+void TailnetView::visibilityChanged()
+{
+    if (isVisible())
+    {
+        rebuildRows();
+        startStatusQuery();
+        startTimer (1000);
+    }
+    else
+        stopTimer();
 }
 
 TailnetView::~TailnetView()
@@ -64,19 +83,25 @@ TailnetView::~TailnetView()
 
 void TailnetView::paint (juce::Graphics& g)
 {
-    g.fillAll (findColour (juce::ResizableWindow::backgroundColourId));
+    if (! embedded)
+        g.fillAll (findColour (juce::ResizableWindow::backgroundColourId));
 }
 
 void TailnetView::resized()
 {
-    auto r = getLocalBounds().reduced (10);
+    auto r = getLocalBounds().reduced (embedded ? 0 : 10);
     auto top = r.removeFromTop (28);
     refreshButton.setBounds (top.removeFromRight (80));
-    titleLabel.setBounds (top);
-    tsStateLabel.setBounds (r.removeFromTop (22));
-    r.removeFromTop (6);
-    captureToggle.setBounds (r.removeFromTop (26));
-    captureStatusLabel.setBounds (r.removeFromTop (36));
+    if (embedded)
+        tsStateLabel.setBounds (top);
+    else
+    {
+        titleLabel.setBounds (top);
+        tsStateLabel.setBounds (r.removeFromTop (22));
+        r.removeFromTop (6);
+        captureToggle.setBounds (r.removeFromTop (26));
+        captureStatusLabel.setBounds (r.removeFromTop (36));
+    }
     approvalToggle.setBounds (r.removeFromTop (26));
     r.removeFromTop (6);
     addLabel.setBounds (r.removeFromTop (20));
@@ -113,7 +138,7 @@ void TailnetView::connectTo (const juce::String& hostOrIp, const juce::String& l
         juce::MessageManager::callAsync ([safe, ip, host, label, alive] {
             if (! alive->load() || safe == nullptr) return;
             if (ip.isEmpty()) {
-                safe->captureStatusLabel.setText ("Could not resolve " + host, juce::dontSendNotification);
+                (safe->embedded ? safe->tsStateLabel : safe->captureStatusLabel).setText ("Could not resolve " + host, juce::dontSendNotification);
                 return;
             }
             // connecting to a device is an explicit approval of that device

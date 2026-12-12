@@ -41,7 +41,7 @@ TailSONcale keeps the upstream tree layout unchanged so that `git merge` of futu
 | Direct P2P | `connectRemotePeer(host, port)`; invites handled in `handleAooSinkEvent` (`AOO_INVITE_EVENT`) | **Reuse + modify**: approval check added for direct invites |
 | Group/server connection | AOO net client + `aoo.sonobus.net` public server | **Not used** by TailSONcale (no central server). Still present for upstream compatibility. |
 | Multi-stream mixing | per-peer sinks mixed in `processBlock` with per-peer gain/pan/mute | **Reuse** (that is "Phase 2 multi-sender" for free) |
-| Jitter buffer | AOO sink buffer + SonoBus auto-netbuf logic (`AutoNetBufferMode`) | **Reuse**; default 250 ms + *auto-increase only* |
+| Jitter buffer | AOO sink buffer + SonoBus auto-netbuf logic (`AutoNetBufferMode`) | **Reuse**; default 250 ms + *Auto* mode with a user floor (`tsBufferFloorMs`) |
 | Packet loss / reordering | AOO sink reorder + resend (`aoo_opt_resend_*`), drop stats per peer | **Reuse** |
 | Clock drift between peers | AOO time DLL + `aoo_opt_dynamic_resampling` | **Reuse** |
 | Sample-rate conversion | AOO sink resampling | **Reuse** |

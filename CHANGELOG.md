@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased] — Lower latency (2026-12-13)
+
+### Changed
+* Capture FIFO target was 40 ms + the 4096-frame allocation size (~125 ms queued); it is now 40 ms + the actual audio block, saving ~85 ms on the sending PC. The capture thread polls every 10 ms (was 50 ms).
+* Receive buffer mode default is now **Auto** (grows on dropouts, shrinks back after 10 s without drops) instead of *auto-increase only*, which never shrank during a session. It never shrinks below the chosen value. Existing installs are migrated once.
+* A device's grown buffer is no longer restored from the per-peer cache on reconnect.
+
+### Added
+* **Delay** choice on the simple screen: Stable 250 ms (default) / Balanced 150 ms / Low 80 ms. It sets the receive buffer on the device it is changed on (the listening device), for new and current connections.
+## [Unreleased] — Simple main screen (2026-12-12)
+
+### Added
+* Simple main screen (`Source/tailsoncale/SimpleMainView.*`), shown by default on desktop and Android: Tailscale state, "Share this device's audio" toggle with status, send quality, connected devices with per-device volume / mute / disconnect and live stats (codec, measured kbps, buffer, drops, ping), connection approvals, master volume / mute-all, Devices tab (Tailnet device list).
+* **Advanced** button switches to the full SonoBus UI; **Simple view** button there switches back. Choice is persisted.
+
+### Changed
+* The Tailnet panel is now the Devices tab of the simple screen (the callout from the SonoBus title bar was removed).
+* New TailSONcale app icon (headphones + device dots, source `images/tailsoncale_icon.svg`) for Windows (`ICON_BIG`/`ICON_SMALL`) and Android (launcher, round, adaptive foreground/background, notification icon).
+
+### Verified
+* User test on real hardware: Windows → Android → Galaxy Buds works without audible artifacts; ~700 ms latency.
+
 ## [Unreleased] — Phase 0 + Phase 1 MVP (2026-12-08)
 
 Base: SonoBus 1.7.2 (`35f1062d`).

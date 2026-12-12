@@ -219,7 +219,8 @@ void SystemAudioCapture::captureThreadMain (double sampleRate)
 
         std::vector<float> tmp;
         while (! shouldStop.load()) {
-            WaitForSingleObject (evt, 50);
+            // the timeout doubles as 10 ms polling in case a loopback stream never signals the event
+            WaitForSingleObject (evt, 10);
 
             UINT32 packet = 0;
             while (SUCCEEDED (capture->GetNextPacketSize (&packet)) && packet > 0) {
@@ -267,14 +268,15 @@ void SystemAudioCapture::captureThreadMain (double)
 SystemAudioCapture::SystemAudioCapture() = default;
 SystemAudioCapture::~SystemAudioCapture() { stop(); }
 
-bool SystemAudioCapture::start (double sampleRate, int maxBlockSize)
+bool SystemAudioCapture::start (double sampleRate, int maxBlockSize, int blockSize)
 {
     stop();
     if (! isSupported() || sampleRate <= 0) return false;
 
-    // 250 ms ring, keep ~40 ms (plus one block) queued: enough to absorb capture-thread scheduling
-    // jitter, small compared to the network jitter buffer which dominates latency.
-    const int target = (int) (sampleRate * 0.040) + maxBlockSize;
+    // keep ~40 ms plus one *actual* block queued: enough to absorb capture-thread scheduling
+    // jitter (WASAPI delivers ~10 ms packets). Using the allocation size here instead of the
+    // real block size used to add ~85 ms of needless latency.
+    const int target = (int) (sampleRate * 0.040) + (blockSize > 0 ? juce::jmin (blockSize, maxBlockSize) : maxBlockSize);
     fifo.prepare ((int) (sampleRate * 0.5) + maxBlockSize * 4, target, maxBlockSize);
 
     shouldStop = false;

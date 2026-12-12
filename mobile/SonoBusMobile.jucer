@@ -247,6 +247,8 @@
         <FILE id="tsc004" name="TailscaleStatus.h" compile="0" resource="0" file="../Source/tailsoncale/TailscaleStatus.h"/>
         <FILE id="tsc005" name="TailnetView.cpp" compile="1" resource="0" file="../Source/tailsoncale/TailnetView.cpp"/>
         <FILE id="tsc006" name="TailnetView.h" compile="0" resource="0" file="../Source/tailsoncale/TailnetView.h"/>
+        <FILE id="tsc007" name="SimpleMainView.cpp" compile="1" resource="0" file="../Source/tailsoncale/SimpleMainView.cpp"/>
+        <FILE id="tsc008" name="SimpleMainView.h" compile="0" resource="0" file="../Source/tailsoncale/SimpleMainView.h"/>
       </GROUP>
       <FILE id="Rs48Iv" name="BeatToggleGrid.cpp" compile="1" resource="0"
             file="../Source/BeatToggleGrid.cpp"/>
