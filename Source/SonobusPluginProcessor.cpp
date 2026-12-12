@@ -9936,3 +9936,29 @@ void SonobusAudioProcessor::clearPendingApproval(const String & ipaddr)
     const ScopedLock pl (mPendingApprovalLock);
     mPendingApprovals.removeString(ipaddr);
 }
+
+String SonobusAudioProcessor::getApprovedAddressLabel(const String & ipaddr_) const
+{
+    const String ipaddr = tsNormalizeAddr(ipaddr_);
+    auto list = mGlobalState.getChildWithName(tsApprovedAddressesKey);
+    if (list.isValid()) {
+        for (const auto & child : list) {
+            if (child.getProperty(tsAddressValueKey).toString() == ipaddr)
+                return child.getProperty(tsAddressLabelKey).toString();
+        }
+    }
+    return {};
+}
+
+static const Identifier tsSimpleViewKey ("tsSimpleView");
+
+bool SonobusAudioProcessor::getUseSimpleView() const
+{
+    return (bool) mGlobalState.getProperty(tsSimpleViewKey, true);
+}
+
+void SonobusAudioProcessor::setUseSimpleView(bool flag)
+{
+    mGlobalState.setProperty(tsSimpleViewKey, flag, nullptr);
+    storeGlobalState();
+}

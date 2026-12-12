@@ -17,17 +17,19 @@
 ## Networking
 * After approving a pending device, the *sender* has to press **Connect** again (approval does not auto-accept the original attempt).
 * Auto-reconnect, network-change detection and sleep/resume handling: Phase 2 (not implemented).
-* `tailscale status` is polled every 10 s while the Tailnet panel is open; no polling otherwise.
+* `tailscale status` is polled every 10 s while the simple screen is visible; no polling otherwise.
 * Approval is keyed by Tailscale IP. Tailscale IPs are stable per device but change if a device is removed and re-added to the tailnet.
-* Port 11000 must be free. If taken, SonoBus binds the next free port and peers must use `ip:port` — the Tailnet panel only connects to 11000.
+* Port 11000 must be free. If taken, SonoBus binds the next free port and peers must use `ip:port` — the Devices tab only connects to 11000.
 
 ## Audio
 * Total latency is dominated by the jitter buffer (250 ms default) plus Bluetooth (~150–250 ms for A2DP); the Bluetooth part is outside TailSONcale.
 * PCM 16-bit stereo 48 kHz ≈ 1.6 Mbit/s per stream. Over a DERP relay or mobile data choose Opus (≥128 kbps/ch).
 
 ## UI
-* Phase 1 adds a *Tailnet* panel on top of the existing SonoBus UI. The planned minimal redesign (main screen, settings, statistics screens, dark/light toggle) is not done yet.
+* The simple main screen (default) is an overlay on top of the SonoBus editor; **Advanced** shows the full SonoBus UI, **Simple view** returns. The choice is remembered. The hidden SonoBus UI still runs its update timers underneath (small CPU cost).
+* Dark theme only; no light theme / toggle yet. Separate settings and statistics screens are not done — **Audio** opens the SonoBus audio settings panel.
+* The current output device name is not shown on the simple screen yet.
 * System tray, start with Windows, close-to-background: Phase 2.
 
 ## Testing gaps
-See `docs/TESTING.md` — no physical Android phone / Bluetooth earbuds were available during Phase 1 development, so the end-to-end Windows→Android→Buds path is **untested**.
+See `docs/TESTING.md` — the Windows→Android→Galaxy Buds path was verified by the user on real hardware (works, ~700 ms end-to-end latency). Long-run, screen-off, multi-sender and network-change tests are still open.

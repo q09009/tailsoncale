@@ -9,13 +9,14 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 
 ## Phase 1 — MVP
 * ✅ Windows system audio capture (WASAPI process loopback, feedback-safe)
-* 🟡 Windows → Android transfer — engine path reused; built, **not yet verified on a phone**
+* ✅ Windows → Android transfer — verified by the user on a real phone (no artifacts; ~700 ms latency, to be tuned)
 * ✅ Direct connect by Tailscale IP / MagicDNS name, fixed port 11000
-* 🟡 Android Bluetooth output — via OS default routing (upstream path), untested
+* ✅ Android Bluetooth output — via OS default routing; verified with Galaxy Buds
 * ✅ PCM 16-bit default, Opus selectable
 * ✅ 250 ms default jitter buffer, auto-increase
 * ✅ Device approval (allow-list + pending)
-* 🟡 Basic UI: Tailnet panel; volume/mute come from existing per-peer controls
+* ✅ Basic UI: simple main screen with per-device volume/mute, master volume, sharing toggle
+* ⬜ Latency: analyse the measured ~700 ms (buffer growth, device buffers)
 
 ## Phase 2 — Multi-device
 * 🟡 multiple senders + mixing (engine supports it; not tested)
@@ -36,5 +37,6 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 * ⬜ Linux capture (PipeWire/Pulse monitor), macOS (ScreenCaptureKit audio, 13+), iOS receive-only
 
 ## UI redesign (cross-phase)
-* ⬜ minimal main screen (output device, device list with per-device volume/mute, master, quality, start/stop)
-* ⬜ settings + statistics screens using real per-peer stats
+* 🟡 minimal main screen — done: Tailscale state, share toggle + status, send quality, device list with per-device volume/mute/disconnect and live stats, approvals, master volume/mute, Devices tab, Advanced (full SonoBus UI) switch. Missing: current output device name
+* ⬜ settings + statistics screens using real per-peer stats (settings currently reuse the SonoBus audio settings panel)
+* ⬜ light theme / theme toggle

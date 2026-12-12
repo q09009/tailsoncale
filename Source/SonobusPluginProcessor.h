@@ -675,6 +675,11 @@ public:
     StringArray getAllApprovedAddresses() const;
     StringArray getPendingApprovalAddresses() const;
     void clearPendingApproval(const String & ipaddr);
+    String getApprovedAddressLabel(const String & ipaddr) const;
+
+    // UI mode: simple TailSONcale screen (default) or the full SonoBus mixer
+    bool getUseSimpleView() const;
+    void setUseSimpleView(bool flag);
     
     class ClientListener {
     public:

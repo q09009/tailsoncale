@@ -255,6 +255,8 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
         Source/tailsoncale/TailscaleStatus.h
         Source/tailsoncale/TailnetView.cpp
         Source/tailsoncale/TailnetView.h
+        Source/tailsoncale/SimpleMainView.cpp
+        Source/tailsoncale/SimpleMainView.h
         Source/AutoUpdater.cpp
         Source/AutoUpdater.h
         Source/BeatToggleGrid.cpp

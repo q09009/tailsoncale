@@ -28,9 +28,23 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | Android debug + release APK build | success (Gradle 8.14.3 / AGP 8.13 / NDK 27) |
 | Android launch on emulator (API 36) | **not run** — the AVD has a lock-screen PIN, the user profile stayed locked |
 
+## Real-device result (user report, 2026-12-12)
+
+| Test | Result |
+|---|---|
+| Windows PC → Android phone → Galaxy Buds, music playback | **works** — no crackle, dropouts or pops reported |
+| End-to-end latency (YouTube latency test video, by ear) | **~700 ms** — above the 0.3–0.6 s estimate; not yet analysed (jitter buffer auto-increase is a suspect) |
+
+## Simple main screen (2026-12-12)
+
+| Test | Result |
+|---|---|
+| Windows build + launch, simple screen shown by default | renders: Tailscale state, share toggle, send quality (PCM 16 bit · 48 kHz), empty device list, master volume |
+| Devices tab, Advanced ↔ Simple view switching, peer rows with live peers | **not checked visually** (needs interaction with real peers; see manual steps below) |
+| Android APK with simple screen | builds (arm64-v8a + x86_64); **not run on a phone yet** |
+
 ## Not tested (no hardware available)
 
-* Windows → Android phone → Bluetooth earbuds end to end
 * Android screen off playback, Doze
 * 8 h continuous playback, memory leak over time
 * 2+ PCs sending simultaneously
@@ -43,14 +57,14 @@ Prereqs: Tailscale logged in on PC and phone, same tailnet; phone paired with Bl
 
 1. PC: run TailSONcale (`SonoBus.exe`). Audio settings: output = any device, sample rate 48 kHz.
 2. Phone: install `app-debug_-debug.apk`, open, allow microphone permission prompt (required by SonoBus' audio engine to open the duplex stream; mic is not sent). Set output to the Bluetooth device if not default.
-3. Phone: tap **Tailnet**, note "this device" is *not* shown (no CLI on Android) — read the phone's Tailscale IP in the Tailscale app.
-4. PC: **Tailnet** → the phone appears in the device list (from `tailscale status`) → **Connect**.
-5. Phone: **Tailnet** → "Wants to connect: <pc>" → **Approve**.
-6. PC: press **Connect** again. Expected: peer appears in the main SonoBus view on both devices.
-7. PC: **Tailnet** → tick **Share this computer's system audio**. Label shows `WASAPI process loopback (excludes TailSONcale) | audio playing` once something plays.
+3. Phone: open the **Devices** tab, note "this device" is *not* shown (no CLI on Android) — read the phone's Tailscale IP in the Tailscale app.
+4. PC: **Devices** → the phone appears in the device list (from `tailscale status`) → **Connect**.
+5. Phone: **Home** shows "Wants to connect: <pc>" → **Approve**.
+6. PC: press **Connect** again. Expected: the peer appears under *Connected devices* on **Home** on both devices, with volume / Mute / Disconnect.
+7. PC: **Home** → tick **Share this device's audio**. Status shows `Sharing - playing` once something plays.
 8. Play music on the PC (YouTube, Spotify). Expected: audible on the earbuds after ~0.3–0.6 s; PC speakers keep playing too (Local + Remote — see KNOWN_LIMITATIONS).
 9. Turn the phone screen off for 10 min. Expected: no dropouts (foreground notification "TailSONcale" visible).
-10. In the main view check the phone peer's jitter buffer / drop counters; record values.
+10. On **Home** check the peer's detail line (codec, measured kbps, buffer ms, drops); record values. **Advanced** opens the full SonoBus mixer, **Simple view** returns.
 11. Feedback check: on the PC also receive audio from the phone (phone mic is off by default — use a second PC instead) and verify the received audio is **not** sent back (peak meter of the send stays at the music level).
 
 Report results by copying this table into an issue with pass/fail and notes.

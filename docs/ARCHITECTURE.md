@@ -33,7 +33,7 @@ Every instance can send and receive. Multiple senders are mixed by the existing 
 | Capture → callback bridge | `Source/tailsoncale/CaptureFifo.h` | lock-free SPSC ring. Capture runs on the *render* device clock, the callback on the *selected* device clock; a smoothed proportional controller varies the read ratio by ≤ ±0.2 % (linear interpolation) to hold ~40 ms fill — no block drops, no clicks |
 | Tailscale | `Source/tailsoncale/TailscaleStatus.*` | runs the installed client's `tailscale status --json`; reports backend state, peers, online, *direct* (`CurAddr` set) vs *relay (DERP)*; MagicDNS via normal `getaddrinfo` |
 | Approval | `SonobusAudioProcessor::{is,add,remove}ApprovedAddress`, `getPendingApprovalAddresses` | allow-list in `GlobalState.xml`. With "only accept approved devices" on (default) a direct invite from an unknown address is ignored and listed as pending |
-| UI | `Source/tailsoncale/TailnetView.*` + *Tailnet* button in the main title bar | state, capture toggle, device list, approve/revoke, connect, manual add |
+| UI | `Source/tailsoncale/SimpleMainView.*` (default overlay over the SonoBus editor; **Advanced** ↔ **Simple view**) and `TailnetView.*` (its Devices tab) | Tailscale state, capture toggle, per-peer volume/mute/disconnect + live stats, approvals, master volume, device list, connect, manual add |
 
 ## Key decisions
 

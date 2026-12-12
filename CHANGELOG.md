@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased] — Simple main screen (2026-12-12)
+
+### Added
+* Simple main screen (`Source/tailsoncale/SimpleMainView.*`), shown by default on desktop and Android: Tailscale state, "Share this device's audio" toggle with status, send quality, connected devices with per-device volume / mute / disconnect and live stats (codec, measured kbps, buffer, drops, ping), connection approvals, master volume / mute-all, Devices tab (Tailnet device list).
+* **Advanced** button switches to the full SonoBus UI; **Simple view** button there switches back. Choice is persisted.
+
+### Changed
+* The Tailnet panel is now the Devices tab of the simple screen (the callout from the SonoBus title bar was removed).
+
+### Verified
+* User test on real hardware: Windows → Android → Galaxy Buds works without audible artifacts; ~700 ms latency.
+
 ## [Unreleased] — Phase 0 + Phase 1 MVP (2026-12-08)
 
 Base: SonoBus 1.7.2 (`35f1062d`).
