@@ -225,6 +225,8 @@ add_library( ${BINARY_NAME}
     "../../../../Source/tailsoncale/SimpleMainView.h"
     "../../../../Source/tailsoncale/AutoReconnect.cpp"
     "../../../../Source/tailsoncale/AutoReconnect.h"
+    "../../../../Source/tailsoncale/Presence.cpp"
+    "../../../../Source/tailsoncale/Presence.h"
     "../../../../Source/AutoUpdater.cpp"
     "../../../../Source/AutoUpdater.h"
     "../../../../Source/BeatToggleGrid.cpp"

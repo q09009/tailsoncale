@@ -9,6 +9,7 @@
 #include "../Source/tailsoncale/TailscaleStatus.h"
 #include "../Source/tailsoncale/SystemAudioCapture.h"
 #include "../Source/tailsoncale/AutoReconnect.h"
+#include "../Source/tailsoncale/Presence.h"
 
 using namespace tailsoncale;
 
@@ -281,9 +282,110 @@ public:
     }
 };
 
+class PresenceTests : public juce::UnitTest
+{
+public:
+    PresenceTests() : juce::UnitTest ("Presence", "TailSONcale") {}
+
+    static PresenceInfo output (const char* name, juce::int64 dev, juce::int64 t)
+    {
+        PresenceInfo p;
+        p.name = name; p.deviceId = dev; p.isOutput = true;
+        p.claim = { t, dev };
+        p.newestClaim = p.claim;
+        return p;
+    }
+
+    void runTest() override
+    {
+        beginTest ("JSON round trip keeps every field, rejects garbage");
+        {
+            auto p = output ("galaxy-s24", 0x7123456789abcdefLL, 1765500000123LL);
+            p.joined = false; p.canSend = true;
+            PresenceInfo q;
+            expect (PresenceInfo::fromJson (p.toJson(), q));
+            expectEquals (q.name, p.name);
+            expect (q.deviceId == p.deviceId);
+            expect (q.isOutput && q.claim == p.claim && q.newestClaim == p.newestClaim && q.canSend && ! q.joined);
+
+            expect (! PresenceInfo::fromJson ("not json", q));
+            expect (! PresenceInfo::fromJson ("{\"name\":\"x\"}", q));   // no version
+            PresenceInfo notOut;
+            notOut.name = "pc"; notOut.claim = { 5, 1 };                  // stale claim while not output is dropped
+            expect (PresenceInfo::fromJson (notOut.toJson(), q) && ! q.claim.isValid() && ! q.isOutput);
+        }
+
+        beginTest ("current output = fresh device with the newest claim");
+        {
+            PresenceTable t;
+            expect (t.currentOutput (0).isEmpty());
+            t.update ("100.1.1.1", output ("phone", 1, 1000), 0);
+            t.update ("100.1.1.2", output ("laptop", 2, 2000), 0);
+            PresenceInfo pc; pc.name = "pc";
+            t.update ("100.1.1.3", pc, 0);
+            expectEquals (t.currentOutput (5000), juce::String ("100.1.1.2"));
+            t.update ("100.1.1.1", output ("phone", 1, 1000), 9000);
+            expectEquals (t.currentOutput (12000), juce::String ("100.1.1.1"));   // laptop went stale
+            expect (t.currentOutput (25000).isEmpty());
+            expect (t.isRunning ("100.1.1.1", 12000) && ! t.isRunning ("100.1.1.2", 12000));
+        }
+
+        beginTest ("claims: newer claim wins, own claim never makes us step down, clock skew handled");
+        {
+            OutputClaim mine { 1000, 1 };
+            expect (! shouldStepDown (mine, mine));
+            expect (shouldStepDown (mine, { 1001, 2 }));
+            expect (! shouldStepDown (mine, { 999, 2 }));
+            expect (shouldStepDown (mine, { 1000, 2 }));      // same time: higher id wins
+            expect (! shouldStepDown ({}, { 5000, 2 }));       // not output
+
+            // our clock is behind a claim we already saw: new claim still wins
+            auto c = makeOutputClaim (500, 7, { 1000, 1 });
+            expect (c.newerThan ({ 1000, 1 }) && c.id == 7);
+            expectEquals (makeOutputClaim (3000, 7, { 1000, 1 }).timeMs, (juce::int64) 3000);
+
+            PresenceTable t;
+            PresenceInfo gossip; gossip.name = "pc"; gossip.newestClaim = { 4000, 3 };
+            t.update ("a", output ("phone", 1, 1000), 0);
+            t.update ("b", gossip, 0);
+            expect (t.newestClaim() == OutputClaim { 4000, 3 });
+        }
+
+        beginTest ("join decisions");
+        {
+            PresenceTable t;
+            using K = JoinDecision::Kind;
+            expect (decideJoin (true, false, {}, t, 0).kind == K::Stay);           // no output yet: wait
+            expect (decideJoin (false, false, "x", t, 0).kind == K::Leave);
+            expect (decideJoin (true, true, "x", t, 0).kind == K::Leave);          // became output
+
+            t.update ("phone", output ("phone", 1, 1000), 0);
+            auto d = decideJoin (true, false, {}, t, 1000);
+            expect (d.kind == K::Switch && d.target == "phone");
+            expect (decideJoin (true, false, "phone", t, 1000).kind == K::Stay);
+
+            // output moves to the laptop
+            t.update ("laptop", output ("laptop", 2, 2000), 2000);
+            d = decideJoin (true, false, "phone", t, 2000);
+            expect (d.kind == K::Switch && d.target == "laptop");
+
+            // target offline (stale): keep it, auto-reconnect will bring it back
+            PresenceTable t2;
+            t2.update ("phone", output ("phone", 1, 1000), 0);
+            expect (decideJoin (true, false, "phone", t2, 60000).kind == K::Stay);
+
+            // target still running but no longer output
+            PresenceInfo off; off.name = "phone";
+            t2.update ("phone", off, 61000);
+            expect (decideJoin (true, false, "phone", t2, 61000).kind == K::Leave);
+        }
+    }
+};
+
 static CaptureFifoTests captureFifoTests;
 static TailscaleStatusTests tailscaleStatusTests;
 static ReconnectPolicyTests reconnectPolicyTests;
+static PresenceTests presenceTests;
 
 static int captureSmoke (bool expectSignal)
 {

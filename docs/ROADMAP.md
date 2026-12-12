@@ -28,7 +28,8 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 ## Phase 3 — Automation
 * ⬜ playback detection → send only when audio is present (capture already reports silence)
 * ⬜ Bluetooth output detection (Android `AudioDeviceCallback`, Windows `IMMNotificationClient`)
-* ⬜ automatic receiver selection, priorities
+* 🟡 single output device on the tailnet + one-button Join that follows the output (presence protocol; not tested on real devices)
+* ⬜ automatic receiver selection (Bluetooth-based), priorities
 
 ## Phase 4 — Optimization
 * ⬜ silence suppression on the wire, battery tuning, adaptive buffer improvements, 8 h soak tests
@@ -38,6 +39,6 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 * ⬜ macOS (ScreenCaptureKit audio, 13+), iOS receive-only, Linux packaging (AppImage/.deb)
 
 ## UI redesign (cross-phase)
-* 🟡 minimal main screen — done: Tailscale state, share toggle + status, send quality, device list with per-device volume/mute/disconnect and live stats, approvals, master volume/mute, Devices tab, Advanced (full SonoBus UI) switch. Missing: current output device name
+* 🟡 role-based main screen — done: this-device card (output toggle / Join), tailnet device list with roles, volume/mute for joined devices, one-time approval popup, Settings page (Tailnet panel, Audio settings, Advanced). Not tested on real devices yet
 * ⬜ settings + statistics screens using real per-peer stats (settings currently reuse the SonoBus audio settings panel)
 * ⬜ light theme / theme toggle

@@ -4,7 +4,7 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 
 ## Automated
 
-`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 16 groups / 481 checks, 0 failures** (2026-12-12, incl. auto-reconnect policy)
+`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 20 groups / 509 checks, 0 failures** (2026-12-13, incl. auto-reconnect policy and device roles)
 
 | Test | What it proves |
 |---|---|
@@ -19,6 +19,20 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | ReconnectPolicy (7 cases) | invite backoff 2→4→8 s … capped at 60 s; nothing while up or unreachable; re-invite while reachable-but-not-accepted, backoff reset after success; after a silent gap: jittered drop (0.5–3 s), ≥ 1.5 s pause, re-invite; no drop if the other side already reconnected; jitter differs per device |
 
 Windows build with auto-reconnect: app launches and runs 10 s without crash; Android debug APK builds. Reconnect behaviour itself is **not tested on real devices** — use the procedure below.
+
+## Device roles manual test (output / Join)
+
+Status: **not tested on real devices.** Unit tests: `PresenceTests` (JSON round trip, staleness, claims + clock skew, join decision). Windows: app launches, the home screen lists the tailnet devices from `tailscale status` (seen 2026-12-13).
+
+Needs two Windows PCs (A, B) and the phone (P), all on the tailnet, TailSONcale running everywhere.
+1. P: tick **Use this device as the output**. A, B: the home list shows P as *Output* within ~5 s.
+2. A: press **Join**. P shows *"A wants to join"* → **Allow**. A shows *Sending to P*; music on A plays on P. P's list shows A *Joined - playing* with volume/mute.
+3. B: **Join** → Allow on P. Both play mixed on P. Volume/mute per device on P work.
+4. Restart the app on A: it rejoins P without a popup. Reboot P: A and B reconnect when P is back.
+5. A: tick output. P steps down (checkbox clears within ~5 s); B moves to A (popup on A once). A's own Join is turned off.
+6. A: untick output. B shows *Joined - waiting for an output device*; ticking output on P again brings B back to P.
+7. P: **Deny** a new device C: no popup again for C until P restarts; C is listed in Settings → pending.
+8. Leave on A: P's list shows A as *TailSONcale open*; no audio from A.
 
 ## Auto-reconnect manual test
 

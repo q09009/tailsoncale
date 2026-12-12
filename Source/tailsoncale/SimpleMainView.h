@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPLv3-or-later
 // TailSONcale - simple main screen shown instead of the SonoBus collaboration UI.
-// Home: Tailscale state, system audio sharing, send quality, connected devices with
-// per-device volume / mute / disconnect, pending approvals and master volume.
-// Devices: the Tailnet panel (device list, approvals, manual add).
-// Every value shown is read from the running engine or tailscaled; nothing is invented.
+//
+// Home: "This device" card (use as output / join), the devices on the tailnet with their role,
+// per-device volume and mute for devices playing here, and a one-time approval popup.
+// Settings: the Tailnet panel (manual add, approvals, auto-reconnect), audio settings and the
+// full SonoBus mixer ("Advanced").
+// Every value shown is read from the running engine, the presence protocol or tailscaled.
 
 #pragma once
 
 #include <JuceHeader.h>
+#include <set>
 #include "TailscaleStatus.h"
 
 class SonobusAudioProcessor;
@@ -30,74 +33,87 @@ public:
     std::function<void()> onShowSettings;
 
 private:
-    enum class Page { Home, Devices };
+    enum class Page { Home, Settings };
 
-    struct PeerRow : public Component
+    struct DeviceItem
+    {
+        ::juce::String address, name, status;
+        ::juce::Colour dot;
+        int peerIndex = -1;       // connected SonoBus peer, -1 if none
+        int order = 0;            // sort: output, joined, running, online, offline
+    };
+
+    struct DeviceRow : public Component
     {
         ::juce::Label name, detail;
         ::juce::Slider volume { ::juce::Slider::LinearHorizontal, ::juce::Slider::NoTextBox };
-        ::juce::TextButton mute { "Mute" }, disconnect { "Disconnect" };
-        bool active = false, connected = false;
+        ::juce::TextButton mute { "Mute" };
+        ::juce::Colour dot;
+        bool hasControls = false;
         void paint (::juce::Graphics& g) override;
         void resized() override;
     };
 
-    struct PendingRow : public Component
+    struct ApprovalPopup : public Component
     {
-        ::juce::Label text;
-        ::juce::TextButton approve { "Approve" }, ignore { "Ignore" };
+        ::juce::Label text, hint;
+        ::juce::TextButton allow { "Allow" }, deny { "Deny" };
         void paint (::juce::Graphics& g) override;
         void resized() override;
     };
 
     void timerCallback() override;
     void showPage (Page p);
-    void startStatusQuery();
-    void rebuildPeerRows();
-    void updatePeerRows();
+    void refreshAll();
     void updateHeader();
-    void updateCapture();
-    ::juce::String displayNameFor (int peerIndex) const;
+    void updateThisDevice();
+    void updateDevices();
+    void updateApproval();
+    void updateBufferBox();
+    ::juce::Array<DeviceItem> collectDevices();
     ::juce::String nameForAddress (const ::juce::String& ip) const;
-    void layoutHome (::juce::Rectangle<int> r);
+    ::juce::String peerAddress (int peerIndex) const;
+    bool peerPlaying (int peerIndex) const;
+    ::juce::String captureText() const;
 
     SonobusAudioProcessor& processor;
     Page page = Page::Home;
+    TailnetStatus status;
+    const bool hasTailscaleCli;
 
     ::juce::Label title, tsState;
-    ::juce::TextButton homeTab { "Home" }, devicesTab { "Devices" }, settingsButton { "Audio" }, advancedButton { "Advanced" };
+    ::juce::TextButton settingsButton { "Settings" };
 
-    ::juce::ToggleButton shareToggle { "Share this device's audio" };
-    ::juce::Label shareStatus, qualityLabel;
-
-    ::juce::Label devicesHeader, emptyLabel;
-    ::juce::TextButton addDeviceButton { "Add device" };
-    ::juce::Viewport peerViewport;
-    Component peerContainer;
-    ::juce::OwnedArray<PeerRow> peerRows;
-    ::juce::OwnedArray<PendingRow> pendingRows;
-    ::juce::StringArray lastPending;
-
+    // ---- this device
+    ::juce::Label deviceTitle, deviceName;
+    ::juce::ToggleButton outputToggle { "Use this device as the output (listen here)" };
+    ::juce::TextButton joinButton { "Join" };
+    ::juce::Label roleStatus, qualityLabel;
     ::juce::Label masterLabel;
     ::juce::Slider masterSlider { ::juce::Slider::LinearHorizontal, ::juce::Slider::NoTextBox };
-    ::juce::TextButton masterMute { "Mute all" };
-    ::juce::Label bufferLabel, bufferHint;
+    ::juce::TextButton masterMute { "Mute" };
+    ::juce::Label bufferLabel;
     ::juce::ComboBox bufferBox;
-    void updateBufferBox();
     std::unique_ptr<::juce::AudioProcessorValueTreeState::SliderAttachment> masterAttachment;
     std::unique_ptr<::juce::AudioProcessorValueTreeState::ButtonAttachment> masterMuteAttachment;
 
+    // ---- devices
+    ::juce::Label devicesHeader, emptyLabel;
+    ::juce::Viewport deviceViewport;
+    Component deviceContainer;
+    ::juce::OwnedArray<DeviceRow> deviceRows;
+    ::juce::StringArray rowKeys;
+
+    // ---- approval
+    ApprovalPopup approval;
+    ::juce::String approvalAddress;
+    std::set<::juce::String> deniedThisSession;
+
+    // ---- settings page
     std::unique_ptr<TailnetView> tailnetView;
+    ::juce::TextButton audioSettingsButton { "Audio settings" }, advancedButton { "Advanced (SonoBus mixer)" };
 
-    TailnetStatus status;
-    std::atomic<bool> queryRunning { false };
-    std::shared_ptr<std::atomic<bool>> alive { std::make_shared<std::atomic<bool>> (true) };
-    int tick = 0;
-
-    struct RateTracker { juce::int64 bytes = -1; double kbps = -1.0; };
-    ::juce::Array<RateTracker> rates;
-
-    ::juce::Rectangle<int> homeCardBounds, masterCardBounds;
+    ::juce::Rectangle<int> deviceCardBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SimpleMainView)
 };

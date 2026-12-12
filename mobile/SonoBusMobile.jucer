@@ -251,6 +251,8 @@
         <FILE id="tsc008" name="SimpleMainView.h" compile="0" resource="0" file="../Source/tailsoncale/SimpleMainView.h"/>
         <FILE id="tsc009" name="AutoReconnect.cpp" compile="1" resource="0" file="../Source/tailsoncale/AutoReconnect.cpp"/>
         <FILE id="tsc010" name="AutoReconnect.h" compile="0" resource="0" file="../Source/tailsoncale/AutoReconnect.h"/>
+        <FILE id="tsc011" name="Presence.cpp" compile="1" resource="0" file="../Source/tailsoncale/Presence.cpp"/>
+        <FILE id="tsc012" name="Presence.h" compile="0" resource="0" file="../Source/tailsoncale/Presence.h"/>
       </GROUP>
       <FILE id="Rs48Iv" name="BeatToggleGrid.cpp" compile="1" resource="0"
             file="../Source/BeatToggleGrid.cpp"/>
