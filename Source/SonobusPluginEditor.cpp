@@ -1372,11 +1372,8 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
     addChildComponent(mSimpleView.get());
     setSimpleViewMode(processor.getUseSimpleView());
 
-#if (JUCE_WINDOWS || JUCE_MAC)
-    if (JUCEApplicationBase::isStandaloneApp()) {
-        startTimer(CheckForNewVersionTimerId, 5000);
-    }
-#endif
+    // TailSONcale: the inherited updater checks the upstream SonoBus releases and would offer to
+    // replace TailSONcale with SonoBus, so it is disabled (no automatic check, no menu item).
 
    // Make sure that before the constructor has finished, you've set the
    // editor's size to whatever you need it to be.
@@ -6011,7 +6008,6 @@ PopupMenu SonobusAudioProcessorEditor::SonobusMenuBarModel::getMenuForIndex (int
             retval.addCommandItem (&parent.commandManager, SonobusCommands::SaveSetupFile);
 
             retval.addSeparator();
-            retval.addCommandItem (&parent.commandManager, SonobusCommands::CheckForNewVersion);
 
 #if (JUCE_WINDOWS || JUCE_LINUX)
             retval.addCommandItem (&parent.commandManager, SonobusCommands::ShowOptions);

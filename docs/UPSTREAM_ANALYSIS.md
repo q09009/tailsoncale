@@ -53,7 +53,7 @@ TailSONcale keeps the upstream tree layout unchanged so that `git merge` of futu
 | Android system audio capture | Manifest has `allowAudioPlaybackCapture`, but no MediaProjection capture | **Not yet** (Phase 2+) |
 | Stats (bitrate, jitter buffer, drops, latency) | per-peer stats already measured (`getRemotePeerActualBufferTime`, drop counters, ping) | **Reuse** in later UI |
 | UI | music-collaboration UI | **Modify gradually**: Phase 1 adds a *Tailnet* panel; full redesign is later |
-| Auto updater | `AutoUpdater.cpp` checks sonobus.net | To be **disabled** for TailSONcale builds (later; it only runs when user enables it) |
+| Auto updater | `AutoUpdater.cpp` checks sonobus.net | **Disabled** in TailSONcale 0.4.0 (timer, menu item and settings toggle removed) |
 
 ## License notes
 

@@ -17,6 +17,7 @@
 ## Android capture
 * Needs **Android 10 (API 29)** or later. On older versions Join stays disabled (receive/output only).
 * Uses the official AudioPlaybackCapture API: the user grants the microphone permission once and confirms the system *start recording/casting* dialog **each time sharing starts** (each Join, or app start while joined). Android offers no way to keep that consent; declining or tapping *stop sharing* in the status bar leaves Join with a message.
+* The dialog is Android's screen-sharing (MediaProjection) consent because playback capture is tied to it; TailSONcale only records audio, never the screen. On Android 14+ it requests the whole display, so the "single app" choice (which would limit audio to that one app) is not offered; some vendor dialogs may still show it — choose *entire screen*.
 * Only audio with usage **media, game or unknown** is captured. Apps that opt out (`allowAudioPlaybackCapture="false"`, or `ALLOW_CAPTURE_BY_NONE`), apps targeting Android 9 or lower that do not opt in, phone calls and **DRM-protected audio are never captured** — they stay silent; this is not bypassed. Many streaming apps opt out.
 * Captured audio still plays on the phone's own speaker/headset; Android cannot mute it for other apps.
 * TailSONcale's own playback is excluded (`excludeUid`), so audio received on the phone is not sent back.

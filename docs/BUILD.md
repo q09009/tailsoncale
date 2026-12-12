@@ -1,5 +1,16 @@
 # Building TailSONcale
 
+## Version numbers
+
+TailSONcale uses its own `MAJOR.MINOR.PATCH` version (unrelated to the SonoBus base version). Bump it for every build you hand out, so Android and app stores see an update:
+
+```
+python scripts/set_version.py 0.4.1      # set everywhere
+python scripts/set_version.py --check    # show current values
+```
+
+The script edits the root `CMakeLists.txt`, `mobile/SonoBusMobile.jucer`, the Android manifest and `app/CMakeLists.txt`, and `mobile/JuceLibraryCode/*.h`. Android `versionCode` = major×10000 + minor×100 + patch (0.4.1 → 401), so it always increases; it must stay above 86 (the SonoBus value used before 0.4.0). Add a matching `CHANGELOG.md` entry.
+
 ## Windows (x64)
 
 Requirements: Visual Studio 2022 or 2026 (Desktop C++ workload), CMake ≥ 3.22, Windows SDK 10.0.19041+.
