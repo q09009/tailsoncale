@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — Auto-reconnect (2026-12-13)
+## [Unreleased] — Auto-reconnect (2026-12-12)
 
 ### Added
 * Devices connected with **Connect** are remembered and reconnected automatically after sleep/resume, an app restart on either side, or a network/Tailscale outage, until you press **Disconnect** or **Revoke**. Toggle: *Reconnect automatically* in the Devices tab (on by default).

@@ -4,7 +4,7 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 
 ## Automated
 
-`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 16 groups / 481 checks, 0 failures** (2026-12-13, incl. auto-reconnect policy)
+`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 16 groups / 481 checks, 0 failures** (2026-12-12, incl. auto-reconnect policy)
 
 | Test | What it proves |
 |---|---|
