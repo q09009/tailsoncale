@@ -21,6 +21,22 @@ ASIO: optional. Put the Steinberg ASIO SDK at `..\asiosdk` (next to this repo) t
 
 Note: `cmake --build ... -- /m` fails with VS 2026 ("MSB1008"); use `--parallel`.
 
+## Linux (x86_64, Debian/Ubuntu)
+
+```sh
+sudo apt-get install build-essential cmake pkg-config libasound2-dev libjack-jackd2-dev libopus-dev \
+  libx11-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libfreetype-dev libcurl4-openssl-dev
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target SonoBus_Standalone TailSONcaleTests -j"$(nproc)"
+./build/TailSONcaleTests_artefacts/Release/TailSONcaleTests            # unit tests
+./build/TailSONcaleTests_artefacts/Release/TailSONcaleTests --capture-smoke   # play something first
+./build/SonoBus_artefacts/Release/Standalone/sonobus
+```
+
+System audio capture needs PulseAudio or PipeWire with `pipewire-pulse` at run time (`libpulse0`, installed on desktop distros). No libpulse headers are needed to build. Install Tailscale (`/usr/bin/tailscale`) for the device list.
+
+CI: `.github/workflows/linux.yml` builds on Ubuntu 24.04, runs the unit tests and a capture test against a headless PulseAudio null sink playing a 440 Hz tone, and uploads the `sonobus` binary as an artifact.
+
 ## Android
 
 Requirements: Android SDK (platform 35), NDK **27.0.12077973**, SDK CMake 3.22.1, JDK 17–21. Gradle 8.14.3 / AGP 8.13 (wrapper).

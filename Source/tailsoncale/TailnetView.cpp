@@ -32,6 +32,11 @@ TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor 
     approvalToggle.onClick = [this] { processor.setRequireDeviceApproval (approvalToggle.getToggleState()); };
     addAndMakeVisible (approvalToggle);
 
+    autoReconnectToggle.setToggleState (processor.getAutoReconnectEnabled(), juce::dontSendNotification);
+    autoReconnectToggle.setTooltip ("Devices you connected keep being reconnected until you disconnect them");
+    autoReconnectToggle.onClick = [this] { processor.setAutoReconnectEnabled (autoReconnectToggle.getToggleState()); };
+    addAndMakeVisible (autoReconnectToggle);
+
     addLabel.setText ("Add device (Tailscale IP or MagicDNS name):", juce::dontSendNotification);
     addAndMakeVisible (addLabel);
     addressEditor.setTextToShowWhenEmpty ("100.x.y.z or my-phone", juce::Colours::grey);
@@ -103,6 +108,7 @@ void TailnetView::resized()
         captureStatusLabel.setBounds (r.removeFromTop (36));
     }
     approvalToggle.setBounds (r.removeFromTop (26));
+    autoReconnectToggle.setBounds (r.removeFromTop (26));
     r.removeFromTop (6);
     addLabel.setBounds (r.removeFromTop (20));
     auto addRow = r.removeFromTop (28);
@@ -141,8 +147,10 @@ void TailnetView::connectTo (const juce::String& hostOrIp, const juce::String& l
                 (safe->embedded ? safe->tsStateLabel : safe->captureStatusLabel).setText ("Could not resolve " + host, juce::dontSendNotification);
                 return;
             }
-            // connecting to a device is an explicit approval of that device
+            // connecting to a device is an explicit approval of that device, and it is remembered
+            // for auto-reconnect until the user disconnects it
             safe->processor.addApprovedAddress (ip, label);
+            safe->processor.setAddressAutoReconnect (ip, true);
             safe->processor.connectRemotePeer (ip, tailsoncalePort);
             safe->rebuildRows();
         });

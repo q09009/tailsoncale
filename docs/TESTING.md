@@ -4,7 +4,7 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 
 ## Automated
 
-`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 9 groups / 42 checks, 0 failures**
+`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 20 groups / 509 checks, 0 failures** (2026-12-13, incl. auto-reconnect policy and device roles)
 
 | Test | What it proves |
 |---|---|
@@ -16,6 +16,36 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | TailscaleStatus: JSON | Running state, self/peers, IPv4 preferred, online-first sort, direct vs DERP vs idle |
 | TailscaleStatus: garbage | error reported, no crash |
 | Address ranges | 100.64.0.0/10 and fd7a:115c:a1e0::/48 |
+| ReconnectPolicy (7 cases) | invite backoff 2→4→8 s … capped at 60 s; nothing while up or unreachable; re-invite while reachable-but-not-accepted, backoff reset after success; after a silent gap: jittered drop (0.5–3 s), ≥ 1.5 s pause, re-invite; no drop if the other side already reconnected; jitter differs per device |
+
+Windows build with auto-reconnect: app launches and runs 10 s without crash; Android debug APK builds. Reconnect behaviour itself is **not tested on real devices** — use the procedure below.
+
+## Device roles manual test (output / Join)
+
+Status: **not tested on real devices.** Unit tests: `PresenceTests` (JSON round trip, staleness, claims + clock skew, join decision). Windows: app launches, the home screen lists the tailnet devices from `tailscale status` (seen 2026-12-13).
+
+Needs two Windows PCs (A, B) and the phone (P), all on the tailnet, TailSONcale running everywhere.
+1. P: tick **Use this device as the output**. A, B: the home list shows P as *Output* within ~5 s.
+2. A: press **Join**. P shows *"A wants to join"* → **Allow**. A shows *Sending to P*; music on A plays on P. P's list shows A *Joined - playing* with volume/mute.
+3. B: **Join** → Allow on P. Both play mixed on P. Volume/mute per device on P work.
+4. Restart the app on A: it rejoins P without a popup. Reboot P: A and B reconnect when P is back.
+5. A: tick output. P steps down (checkbox clears within ~5 s); B moves to A (popup on A once). A's own Join is turned off.
+6. A: untick output. B shows *Joined - waiting for an output device*; ticking output on P again brings B back to P.
+7. P: **Deny** a new device C: no popup again for C until P restarts; C is listed in Settings → pending.
+8. Leave on A: P's list shows A as *TailSONcale open*; no audio from A.
+
+## Auto-reconnect manual test
+
+On the PC press **Connect** for the phone once (the phone approves). Then, for each case, note how long until audio is back:
+
+1. **PC sleep → wake**: expect *Offline - will reconnect* during sleep and audio back within ~5–10 s after wake.
+2. **Phone app killed and reopened**: PC row shows *Offline* after ~7 s, audio returns ~1–5 s after the app is open again (approval is remembered on the phone).
+3. **Phone app killed and reopened within 5 s**: known gap — may stay silent; record the result.
+4. **Phone Wi-Fi → mobile data** (or another Wi-Fi): audio back after the interruption.
+5. **Tailscale off for 30 s on either device, then on**: same.
+6. **Pending approval**: remove the PC from the phone's approved list, press Connect on the PC, approve on the phone — audio should start without pressing Connect again.
+7. **Disconnect (×) on the PC**: the device must *not* come back. **Mute**: must stay muted.
+8. Turn *Reconnect automatically* off in Devices, repeat 2: no reconnect.
 
 ## Hardware smoke tests (done)
 
@@ -43,12 +73,23 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | Devices tab, Advanced ↔ Simple view switching, peer rows with live peers | **not checked visually** (needs interaction with real peers; see manual steps below) |
 | Android APK with simple screen | builds (arm64-v8a + x86_64); **not run on a phone yet** |
 
+## Linux (CI, 2026-12-12, GitHub Actions ubuntu-24.04)
+
+| Test | Result |
+|---|---|
+| Build `SonoBus_Standalone` + `TailSONcaleTests` (GCC) | success, first try |
+| Unit tests | **PASS, 9 groups / 42 checks** |
+| `--capture-smoke --expect-signal` with headless PulseAudio, null sink as default, `module-sine` 440 Hz | mode **PulseAudio/PipeWire monitor**, peak **0.50**, 0 underruns, drift ratio 1.0007, 97/300 blocks with audio (audio started late in the 3 s window on the CI VM; cause not investigated) |
+| Real desktop (PipeWire), Linux → Android playback | **not tested** |
+
+Manual Linux sender check: build per `docs/BUILD.md`, play music, run `--capture-smoke` (expect a non-zero peak), then start `sonobus`, enable *Share this device's audio* and connect to the phone as in the Windows procedure below. Do not play the phone's stream back on the Linux machine (it would be re-captured).
+
 ## Not tested (no hardware available)
 
 * Android screen off playback, Doze
 * 8 h continuous playback, memory leak over time
 * 2+ PCs sending simultaneously
-* Wi-Fi change, Tailscale down/up, earbud disconnect/reconnect
+* Wi-Fi change, Tailscale down/up, sleep/resume, app restart (auto-reconnect), earbud disconnect/reconnect
 * packet loss / jitter injection (e.g. with `clumsy` on Windows)
 
 ## Manual test procedure (Phase 1 MVP)

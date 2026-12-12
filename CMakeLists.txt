@@ -253,6 +253,10 @@ function(sono_add_custom_plugin_target target_name product_name formats is_instr
         Source/tailsoncale/SystemAudioCapture.h
         Source/tailsoncale/TailscaleStatus.cpp
         Source/tailsoncale/TailscaleStatus.h
+        Source/tailsoncale/AutoReconnect.cpp
+        Source/tailsoncale/AutoReconnect.h
+        Source/tailsoncale/Presence.cpp
+        Source/tailsoncale/Presence.h
         Source/tailsoncale/TailnetView.cpp
         Source/tailsoncale/TailnetView.h
         Source/tailsoncale/SimpleMainView.cpp
@@ -654,6 +658,8 @@ if (TAILSONCALE_BUILD_TESTS)
     target_sources(TailSONcaleTests PRIVATE
         tests/TailSONcaleTests.cpp
         Source/tailsoncale/TailscaleStatus.cpp
+        Source/tailsoncale/AutoReconnect.cpp
+        Source/tailsoncale/Presence.cpp
         Source/tailsoncale/SystemAudioCapture.cpp)
     target_compile_definitions(TailSONcaleTests PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1

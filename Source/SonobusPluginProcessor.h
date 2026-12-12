@@ -22,6 +22,9 @@
 
 #include "SoundboardChannelProcessor.h"
 #include "tailsoncale/SystemAudioCapture.h"
+#include "tailsoncale/AutoReconnect.h"
+#include "tailsoncale/Presence.h"
+#include "tailsoncale/TailscaleStatus.h"
 
 typedef MVerb<float> MVerbFloat;
 
@@ -677,6 +680,20 @@ public:
     void clearPendingApproval(const String & ipaddr);
     String getApprovedAddressLabel(const String & ipaddr) const;
 
+    // Auto-reconnect: devices connected with Connect are remembered ("auto" flag on the approved
+    // address) and re-invited after sleep, app restarts or network changes until the user
+    // disconnects them. Global on/off switch, default on.
+    bool getAutoReconnectEnabled() const;
+    void setAutoReconnectEnabled(bool flag);
+    bool getAddressAutoReconnect(const String & ipaddr) const;
+    void setAddressAutoReconnect(const String & ipaddr, bool flag);
+    /** true while the peer's audio session is established (not just an invite sent) */
+    bool getRemotePeerSessionUp(int index) const;
+    /** true if the peer answered pings recently */
+    bool getRemotePeerReachable(int index) const;
+    /** true if this peer is remembered for auto-reconnect and is not currently connected */
+    bool isRemotePeerReconnecting(int index) const;
+
     // UI mode: simple TailSONcale screen (default) or the full SonoBus mixer
     bool getUseSimpleView() const;
     void setUseSimpleView(bool flag);
@@ -686,6 +703,36 @@ public:
     // the buffer grows on dropouts and returns to this value once the network is stable again.
     float getReceiveBufferMs() const { return (float) (mBufferTime.get() * 1000.0); }
     void setReceiveBufferMs(float ms);
+
+    // ---- TailSONcale device roles (see tailsoncale/Presence.h) ----
+    // Exactly one device in the tailnet is the output (where you listen). Turning output on here turns
+    // it off on the previous output device. A joined device shares its system audio with whichever
+    // device is currently the output and follows it when the output moves. Both states are remembered.
+    bool isOutputDevice() const;
+    void setOutputDevice(bool flag);
+    bool isJoined() const;
+    /** returns false if this platform cannot share its audio */
+    bool setJoined(bool flag);
+    /** address this device currently sends to (joined only), empty if none */
+    String getJoinTarget() const;
+    /** this device's name shown to other devices */
+    String getDeviceName() const;
+    /** accept a device asking to join (approve it and connect back right away) */
+    void approveJoinRequest(const String & ipaddr);
+
+    struct PresenceEntry {
+        String address;
+        tailsoncale::PresenceInfo info;
+        bool running = false;   // answered recently
+    };
+    /** devices running TailSONcale that answered our presence query (or queried us) */
+    Array<PresenceEntry> getPresenceEntries() const;
+    /** address of the device currently acting as output (empty if none known or if it is us) */
+    String getCurrentOutputAddress() const;
+    /** last result of `tailscale status` (refreshed in the background where the CLI exists) */
+    tailsoncale::TailnetStatus getTailnetStatus() const;
+    /** index of the remote peer connected from/to this address, -1 if none */
+    int findRemotePeerIndexByAddress(const String & ipaddr) const;
     
     class ClientListener {
     public:
@@ -1299,6 +1346,30 @@ private:
     void migrateTailSONcaleNetbufDefaults();
     mutable CriticalSection mPendingApprovalLock;
     StringArray mPendingApprovals;
+
+    void tsMarkPeerHeard(RemotePeer * peer);
+    void tsMarkSessionUp(RemotePeer * peer);
+    void tsAutoReconnectTick();
+    tailsoncale::ReconnectPolicy mReconnectPolicy;
+    std::unique_ptr<Timer> mAutoReconnectTimer;
+
+    // device roles / presence
+    void tsRolesTick();
+    void tsSendPresenceQueries();
+    void tsUpdateOwnPresence();
+    void tsHandlePresence(EndpointState * endpoint, const String & json, bool isQuery);
+    void tsLeaveJoinTarget();
+    void tsLoadRoleState();
+    tailsoncale::OutputClaim tsOwnClaim() const;
+    mutable CriticalSection mPresenceLock;
+    tailsoncale::PresenceTable mPresenceTable;   // guarded by mPresenceLock
+    String mTsOwnPresenceJson;                    // guarded by mPresenceLock (network thread replies with it)
+    String mTsSendOnlyTo;                         // guarded by mPresenceLock
+    tailsoncale::TailnetStatus mTsTailnet;        // guarded by mPresenceLock
+    std::atomic<juce::int64> mTsDeviceId { 0 };
+    Atomic<bool> mTsRestrictSend { false };       // roles decide which peers get our audio
+    double mTsLastQueryMs = 0;
+    std::unique_ptr<Thread> mTsStatusThread;
     
     // global config
     ValueTree   mGlobalState;

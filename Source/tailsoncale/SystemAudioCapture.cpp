@@ -19,6 +19,8 @@
  #include <mmreg.h>
  #include <ks.h>
  #include <ksmedia.h>
+#elif JUCE_LINUX
+ #include <dlfcn.h>
 #endif
 
 namespace tailsoncale {
@@ -254,7 +256,90 @@ void SystemAudioCapture::captureThreadMain (double sampleRate)
     CoUninitialize();
 }
 
-#else // ! JUCE_WINDOWS
+#elif JUCE_LINUX
+
+// PulseAudio "simple" API, loaded at runtime so the binary does not depend on libpulse and simply
+// reports capture as unsupported without it. PipeWire provides the same API (pipewire-pulse).
+// The declarations mirror the stable public ABI of <pulse/simple.h>.
+namespace pulse {
+    struct SampleSpec { int format; uint32_t rate; uint8_t channels; };
+    struct BufferAttr { uint32_t maxlength, tlength, prebuf, minreq, fragsize; };
+    constexpr int sampleFloat32LE = 5;  // PA_SAMPLE_FLOAT32LE
+    constexpr int streamRecord = 2;     // PA_STREAM_RECORD
+
+    struct Lib
+    {
+        using NewFn = void* (*) (const char*, const char*, int, const char*, const char*, const SampleSpec*, const void*, const BufferAttr*, int*);
+        using ReadFn = int (*) (void*, void*, size_t, int*);
+        using FreeFn = void (*) (void*);
+        using StrerrorFn = const char* (*) (int);
+
+        NewFn newFn = nullptr;
+        ReadFn readFn = nullptr;
+        FreeFn freeFn = nullptr;
+        StrerrorFn strerrorFn = nullptr;
+
+        Lib()
+        {
+            auto* h = dlopen ("libpulse-simple.so.0", RTLD_NOW | RTLD_LOCAL);
+            if (h == nullptr) return;
+            newFn = (NewFn) dlsym (h, "pa_simple_new");
+            readFn = (ReadFn) dlsym (h, "pa_simple_read");
+            freeFn = (FreeFn) dlsym (h, "pa_simple_free");
+            strerrorFn = (StrerrorFn) dlsym (h, "pa_strerror"); // from libpulse, a dependency of libpulse-simple
+        }
+        bool ok() const { return newFn && readFn && freeFn; }
+        juce::String error (int e) const { return strerrorFn ? juce::String (strerrorFn (e)) : "error " + juce::String (e); }
+    };
+
+    static const Lib& lib() { static Lib l; return l; }
+}
+
+bool SystemAudioCapture::isSupported() { return pulse::lib().ok(); }
+
+void SystemAudioCapture::captureThreadMain (double sampleRate)
+{
+    juce::Thread::setCurrentThreadName ("TailSONcale capture");
+    const auto& pa = pulse::lib();
+
+    const int chunkFrames = juce::jmax (64, (int) (sampleRate * 0.010)); // 10 ms reads
+    pulse::SampleSpec spec { pulse::sampleFloat32LE, (uint32_t) sampleRate, 2 };
+    pulse::BufferAttr attr { (uint32_t) -1, (uint32_t) -1, (uint32_t) -1, (uint32_t) -1, (uint32_t) (chunkFrames * 2 * sizeof (float)) };
+
+    // the monitor of the default output = everything played on this computer (resampled by the server)
+    int err = 0;
+    void* stream = pa.newFn (nullptr, "TailSONcale", pulse::streamRecord, "@DEFAULT_MONITOR@", "System audio capture",
+                             &spec, nullptr, &attr, &err);
+    if (stream == nullptr) {
+        setError ("PulseAudio/PipeWire capture failed: " + pa.error (err));
+        mode = Mode::None;
+        running = false;
+        return;
+    }
+
+    mode = Mode::MonitorSource;
+    setError ({});
+
+    std::vector<float> tmp ((size_t) chunkFrames * 2);
+    while (! shouldStop.load()) {
+        if (pa.readFn (stream, tmp.data(), tmp.size() * sizeof (float), &err) < 0) {
+            setError ("PulseAudio/PipeWire capture stopped: " + pa.error (err));
+            break;
+        }
+
+        bool nonSilent = false;
+        for (auto v : tmp) if (std::abs (v) > 1.0e-5f) { nonSilent = true; break; }
+        if (nonSilent) lastNonSilentMs = juce::Time::getMillisecondCounter();
+
+        fifo.write (tmp.data(), chunkFrames);
+    }
+
+    pa.freeFn (stream);
+    mode = Mode::None;
+    running = false;
+}
+
+#else // neither Windows nor Linux
 
 bool SystemAudioCapture::isSupported() { return false; }
 void SystemAudioCapture::captureThreadMain (double)
@@ -314,6 +399,7 @@ juce::String SystemAudioCapture::getModeDescription() const
     switch (mode.load()) {
         case Mode::ProcessLoopbackExcludeSelf: return "WASAPI process loopback (excludes TailSONcale)";
         case Mode::EndpointLoopback:           return "WASAPI endpoint loopback (includes own output)";
+        case Mode::MonitorSource:              return "PulseAudio/PipeWire monitor of default output (includes own output)";
         default:                               return running.load() ? "starting" : "off";
     }
 }

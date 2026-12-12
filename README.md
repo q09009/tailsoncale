@@ -23,12 +23,12 @@ Read [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) before use, and [doc
 ## Quick start
 
 1. Install Tailscale on every device and log in to the same tailnet.
-2. Install TailSONcale on the computer (sender) and the phone (receiver). It listens on UDP **11000**.
-3. On the computer open the **Devices** tab → pick the phone → **Connect**.
-4. On the phone **Home** shows the request → **Approve** the computer. Press **Connect** on the computer again.
-5. On the computer tick **Share this device's audio** on **Home**. Play music.
+2. Install TailSONcale on every device. It listens on UDP **11000** (tailnet addresses only for the device-role messages).
+3. On the device you listen on (e.g. the phone with the earbuds) tick **Use this device as the output**. Only one device is the output; turning it on elsewhere moves it.
+4. On every computer you want to hear, press **Join**. The output asks once *"X wants to join"* → **Allow**. From then on it is automatic, also after restarts.
+5. Play music on the joined computers.
 
-The simple screen shows each connected device with its volume, mute and live stats. **Advanced** opens the full SonoBus mixer.
+The home screen lists the devices on your tailnet with their role (Output / Joined / TailSONcale open / Online / Offline). On the output, joined devices get a volume slider and mute. **Settings** has manual add by IP / MagicDNS name, approvals, auto-reconnect, audio settings and **Advanced** (the full SonoBus mixer).
 
 Defaults are tuned for music: stereo 48 kHz, PCM 16-bit, 250 ms jitter buffer that grows on dropouts. Choose Opus (128–256 kbps/ch) when the link is a DERP relay or mobile data.
 

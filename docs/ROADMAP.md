@@ -20,7 +20,7 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 
 ## Phase 2 — Multi-device
 * 🟡 multiple senders + mixing (engine supports it; not tested)
-* ⬜ auto-reconnect to approved devices on start / after sleep / network change
+* 🟡 auto-reconnect to connected devices after sleep / app restart / network outage (implemented, unit-tested; not yet tested on real devices)
 * ⬜ Windows tray, start with Windows, close to tray
 * ⬜ Android: system audio capture (MediaProjection + AudioPlaybackCapture)
 * ⬜ rename product/binary to TailSONcale, own icons, disable upstream auto-updater
@@ -28,15 +28,17 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 ## Phase 3 — Automation
 * ⬜ playback detection → send only when audio is present (capture already reports silence)
 * ⬜ Bluetooth output detection (Android `AudioDeviceCallback`, Windows `IMMNotificationClient`)
-* ⬜ automatic receiver selection, priorities
+* 🟡 single output device on the tailnet + one-button Join that follows the output (presence protocol; not tested on real devices)
+* ⬜ automatic receiver selection (Bluetooth-based), priorities
 
 ## Phase 4 — Optimization
 * ⬜ silence suppression on the wire, battery tuning, adaptive buffer improvements, 8 h soak tests
 
 ## Phase 5 — Cross-platform
-* ⬜ Linux capture (PipeWire/Pulse monitor), macOS (ScreenCaptureKit audio, 13+), iOS receive-only
+* 🟡 Linux sender: PulseAudio/PipeWire monitor capture implemented, CI build + capture test on Ubuntu 24.04; real desktop test pending
+* ⬜ macOS (ScreenCaptureKit audio, 13+), iOS receive-only, Linux packaging (AppImage/.deb)
 
 ## UI redesign (cross-phase)
-* 🟡 minimal main screen — done: Tailscale state, share toggle + status, send quality, device list with per-device volume/mute/disconnect and live stats, approvals, master volume/mute, Devices tab, Advanced (full SonoBus UI) switch. Missing: current output device name
+* 🟡 role-based main screen — done: this-device card (output toggle / Join), tailnet device list with roles, volume/mute for joined devices, one-time approval popup, Settings page (Tailnet panel, Audio settings, Advanced). Not tested on real devices yet
 * ⬜ settings + statistics screens using real per-peer stats (settings currently reuse the SonoBus audio settings panel)
 * ⬜ light theme / theme toggle

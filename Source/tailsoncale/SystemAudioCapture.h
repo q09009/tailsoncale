@@ -7,6 +7,9 @@
 //                     never re-captured, which prevents retransmission loops.
 //   Fallback mode   = classic endpoint loopback of the default render device. This one DOES
 //                     include TailSONcale's own output; the UI warns about it.
+// Linux:   PulseAudio "simple" API (also provided by PipeWire via pipewire-pulse), loaded at
+//          runtime, recording "@DEFAULT_MONITOR@" = everything played on the default output.
+//          This DOES include TailSONcale's own output (no per-process exclusion); the UI warns.
 // Other platforms: not implemented yet - isSupported() returns false.
 //
 // Note: loopback capture does not mute the local speakers. "Remote only" output on Windows
@@ -22,7 +25,7 @@ namespace tailsoncale {
 class SystemAudioCapture
 {
 public:
-    enum class Mode { None, ProcessLoopbackExcludeSelf, EndpointLoopback };
+    enum class Mode { None, ProcessLoopbackExcludeSelf, EndpointLoopback, MonitorSource };
 
     SystemAudioCapture();
     ~SystemAudioCapture();

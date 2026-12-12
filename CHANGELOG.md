@@ -1,5 +1,35 @@
 # Changelog
 
+## [Unreleased] — Device roles: output + Join (2026-12-13)
+
+### Added
+* Role-based home screen: **This device** card with *Use this device as the output* (only one output on the tailnet; the newest claim wins and the previous output steps down) or a single **Join** / **Leave** button; tailnet device list with role/status; volume + mute for joined devices on the output.
+* One-time approval popup on the output (*X wants to join — Allow / Deny*). Allow approves the device and connects back right away; Deny hides it for this session (still listed under Settings → pending).
+* Presence protocol on the existing SonoBus UDP port: `/sb/tsq` query and `/sb/tsr` reply with a small JSON (name, device id, output claim, joined, can-send). Only answered for Tailscale addresses that are not blocked. Old SonoBus versions ignore it.
+* Output and join state are remembered; a joined device rejoins the current output after restarts and follows it when the output moves.
+* While a device is the output or joined, it sends its audio only to its join target (no echo back to other joined devices).
+* Unit tests for presence/claims/join decisions (`PresenceTests`).
+
+### Changed
+* Settings page replaces the Home/Devices tabs: Tailnet panel, Audio settings, Advanced.
+* The tailnet status is polled once in the engine (15 s) instead of by each view.
+
+## [Unreleased] — Auto-reconnect (2026-12-12)
+
+### Added
+* Devices connected with **Connect** are remembered and reconnected automatically after sleep/resume, an app restart on either side, or a network/Tailscale outage, until you press **Disconnect** or **Revoke**. Toggle: *Reconnect automatically* in the Devices tab (on by default).
+* Liveness comes from the existing 2 s SonoBus ping: 7 s without an answer marks the device offline; when it answers again the stale session is dropped and re-invited (random 0.5–3 s delay so two devices do not collide, skipped if the other side already reconnected).
+* A device that is reachable but has not accepted yet (e.g. waiting for approval) is re-invited with backoff (2 s doubling to 60 s), so approving on the phone completes the connection without pressing Connect again.
+* Simple screen rows show *Reconnecting...* / *Offline - will reconnect when it is back*.
+* Unit tests for the reconnect policy (`ReconnectPolicy`, 7 cases).
+
+## [Unreleased] — Linux sender (2026-12-12)
+
+### Added
+* Linux system audio capture: records the default output's monitor via PulseAudio / PipeWire (`pipewire-pulse`), `libpulse-simple` loaded at runtime (no build dependency). The capture includes this device's own playback; the UI warns about echo.
+* Linux CI (`.github/workflows/linux.yml`): build, unit tests, capture test with a headless PulseAudio sine source, binary artifact.
+* `TailSONcaleTests --capture-smoke --expect-signal` fails when only silence was captured.
+
 ## [Unreleased] — Lower latency (2026-12-13)
 
 ### Changed
