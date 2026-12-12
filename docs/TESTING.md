@@ -34,6 +34,21 @@ Needs two Windows PCs (A, B) and the phone (P), all on the tailnet, TailSONcale 
 7. P: **Deny** a new device C: no popup again for C until P restarts; C is listed in Settings → pending.
 8. Leave on A: P's list shows A as *TailSONcale open*; no audio from A.
 
+## Android capture manual test (phone → PC)
+
+Status: **not tested on a real phone.** Windows build + tests pass and the debug APK builds (2026-12-13).
+
+Needs a PC and an Android 10+ phone on the tailnet, TailSONcale running on both.
+1. PC: tick **Use this device as the output**.
+2. Phone: press **Join**. Allow the microphone permission (first time), then **Start now** in the system *recording/casting* dialog.
+3. PC: **Allow** the phone in the join popup. Phone shows *Sending to PC*.
+4. Play music in YouTube Music / Spotify / a local player on the phone; it plays on the PC. Note which apps stay silent (they opt out — expected).
+5. Phone screen off for 10 min: audio keeps playing on the PC.
+6. Decline the system dialog on a new Join: the phone leaves Join and shows *Screen/audio capture consent was declined*.
+7. While sharing, tap *stop sharing* in the status bar: the phone leaves Join with *Sharing was stopped from the system*.
+8. Untick output on the PC and tick it on the phone: phone capture stops (system casting indicator disappears).
+9. Android 9 device (if available): Join is disabled.
+
 ## Auto-reconnect manual test
 
 On the PC press **Connect** for the phone once (the phone approves). Then, for each case, note how long until audio is back:

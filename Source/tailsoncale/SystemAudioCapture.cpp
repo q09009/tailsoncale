@@ -21,6 +21,29 @@
  #include <ksmedia.h>
 #elif JUCE_LINUX
  #include <dlfcn.h>
+#elif JUCE_ANDROID
+ #include <mutex>
+ #include "juce_core/native/juce_BasicNativeHeaders.h"
+ #include "juce_core/native/juce_JNIHelpers_android.h"
+
+namespace tailsoncale { namespace android {
+    void JNICALL onCapturedAudio (JNIEnv*, jclass, jfloatArray, jint);
+    void JNICALL onCaptureState (JNIEnv*, jclass, jint, jstring);
+}}
+
+namespace juce {
+ #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+    METHOD (requestPlaybackCapture, "requestPlaybackCapture", "(I)V") \
+    METHOD (stopPlaybackCapture,    "stopPlaybackCapture",    "()V")
+ DECLARE_JNI_CLASS (TailsonCaptureActivity, JUCE_ANDROID_ACTIVITY_OVERRIDE_CLASSPATH)
+ #undef JNI_CLASS_MEMBERS
+
+ #define JNI_CLASS_MEMBERS(METHOD, STATICMETHOD, FIELD, STATICFIELD, CALLBACK) \
+    CALLBACK (tailsoncale::android::onCapturedAudio, "nativeOnCapturedAudio", "([FI)V") \
+    CALLBACK (tailsoncale::android::onCaptureState,  "nativeOnCaptureState",  "(ILjava/lang/String;)V")
+ DECLARE_JNI_CLASS (TailsonPlaybackCapture, "com/sonosaurus/sonobus/PlaybackCapture")
+ #undef JNI_CLASS_MEMBERS
+}
 #endif
 
 namespace tailsoncale {
@@ -339,7 +362,110 @@ void SystemAudioCapture::captureThreadMain (double sampleRate)
     running = false;
 }
 
-#else // neither Windows nor Linux
+#elif JUCE_ANDROID
+
+// The capture itself runs in Java (PlaybackCapture.java) and pushes audio here through JNI.
+// Only one SystemAudioCapture (the processor's) is registered as the sink at a time.
+namespace android {
+    // keep in sync with PlaybackCapture.java
+    enum State { stopped = 0, runningState = 1, declined = 2, failedState = 3, projectionEnded = 4, permissionDenied = 100 };
+
+    static std::mutex sinkLock;
+    static SystemAudioCapture* sink = nullptr;
+    static std::atomic<int> generation { 0 };
+}
+
+struct SystemAudioCapture::Impl
+{
+    static void setSink (SystemAudioCapture* s)
+    {
+        const std::lock_guard<std::mutex> lock (android::sinkLock);
+        android::sink = s;
+    }
+
+    static void clearSink (SystemAudioCapture* s)
+    {
+        const std::lock_guard<std::mutex> lock (android::sinkLock);
+        if (android::sink == s) android::sink = nullptr;
+    }
+
+    static void write (const float* interleaved, int frames)
+    {
+        const std::lock_guard<std::mutex> lock (android::sinkLock);
+        auto* s = android::sink;
+        if (s == nullptr) return;
+
+        for (int i = 0; i < frames * 2; ++i)
+            if (std::abs (interleaved[i]) > 1.0e-5f) { s->lastNonSilentMs = juce::Time::getMillisecondCounter(); break; }
+        s->fifo.write (interleaved, frames);
+    }
+
+    static void state (int st, const juce::String& message)
+    {
+        const std::lock_guard<std::mutex> lock (android::sinkLock);
+        auto* s = android::sink;
+        if (s == nullptr) return;
+
+        switch (st) {
+            case android::runningState:
+                s->failed = false;
+                s->mode = Mode::AndroidPlaybackCapture;
+                s->running = true;
+                s->setError ({});
+                return;
+            case android::declined:         s->setError (TRANS ("Screen/audio capture consent was declined")); break;
+            case android::permissionDenied: s->setError (TRANS ("Audio capture permission was denied")); break;
+            case android::projectionEnded:  s->setError (TRANS ("Sharing was stopped from the system")); break;
+            case android::failedState:      s->setError (message == "Requires Android 10 or later" ? TRANS (message) : message); break;
+            default: break;
+        }
+        if (st != android::stopped) s->failed = true;
+        s->running = false;
+        s->mode = Mode::None;
+    }
+
+    static void request (int sampleRate, int gen)
+    {
+        if (android::generation.load() != gen) return; // stopped or restarted in the meantime
+
+        auto activity = juce::getMainActivity();
+        if (activity.get() == nullptr) {
+            state (android::failedState, "TailSONcale is not in the foreground");
+            return;
+        }
+        juce::getEnv()->CallVoidMethod (activity.get(), juce::TailsonCaptureActivity.requestPlaybackCapture, (jint) sampleRate);
+    }
+};
+
+namespace android {
+    void JNICALL onCapturedAudio (JNIEnv* env, jclass, jfloatArray data, jint frames)
+    {
+        if (data == nullptr || frames <= 0) return;
+        if (env->GetArrayLength (data) < frames * 2) return;
+        if (auto* p = env->GetFloatArrayElements (data, nullptr)) {
+            SystemAudioCapture::Impl::write (p, (int) frames);
+            env->ReleaseFloatArrayElements (data, p, JNI_ABORT);
+        }
+    }
+
+    void JNICALL onCaptureState (JNIEnv* env, jclass, jint st, jstring message)
+    {
+        SystemAudioCapture::Impl::state ((int) st, juce::juceString (env, message));
+    }
+}
+
+bool SystemAudioCapture::isSupported() { return juce::getAndroidSDKVersion() >= 29; }
+
+void SystemAudioCapture::releasePlatformSession()
+{
+    ++android::generation;
+    if (auto activity = juce::getMainActivity(); activity.get() != nullptr)
+        juce::getEnv()->CallVoidMethod (activity.get(), juce::TailsonCaptureActivity.stopPlaybackCapture);
+}
+
+void SystemAudioCapture::captureThreadMain (double) {} // capture runs in Java
+
+#else // neither Windows, Linux nor Android
 
 bool SystemAudioCapture::isSupported() { return false; }
 void SystemAudioCapture::captureThreadMain (double)
@@ -348,6 +474,10 @@ void SystemAudioCapture::captureThreadMain (double)
     running = false;
 }
 
+#endif
+
+#if ! JUCE_ANDROID
+void SystemAudioCapture::releasePlatformSession() {}
 #endif
 
 SystemAudioCapture::SystemAudioCapture() = default;
@@ -364,15 +494,36 @@ bool SystemAudioCapture::start (double sampleRate, int maxBlockSize, int blockSi
     const int target = (int) (sampleRate * 0.040) + (blockSize > 0 ? juce::jmin (blockSize, maxBlockSize) : maxBlockSize);
     fifo.prepare ((int) (sampleRate * 0.5) + maxBlockSize * 4, target, maxBlockSize);
 
+    failed = false;
+    mode = Mode::None;
+
+   #if JUCE_ANDROID
+    // running becomes true once Java reports the session; consent and permission are asked on the message thread
+    running = false;
+    Impl::setSink (this);
+    const int gen = ++android::generation;
+    const int rate = (int) sampleRate;
+    juce::MessageManager::callAsync ([rate, gen] {
+        juce::RuntimePermissions::request (juce::RuntimePermissions::recordAudio, [rate, gen] (bool granted) {
+            if (android::generation.load() != gen) return;
+            if (! granted) { Impl::state (android::permissionDenied, {}); return; }
+            Impl::request (rate, gen);
+        });
+    });
+   #else
     shouldStop = false;
     running = true;
-    mode = Mode::None;
     thread = std::make_unique<std::thread> ([this, sampleRate] { captureThreadMain (sampleRate); });
+   #endif
     return true;
 }
 
 void SystemAudioCapture::stop()
 {
+   #if JUCE_ANDROID
+    // the Java session keeps running (no new consent on restart); releasePlatformSession() ends it
+    Impl::clearSink (this);
+   #endif
     shouldStop = true;
     if (thread) {
         if (thread->joinable()) thread->join();
@@ -400,6 +551,7 @@ juce::String SystemAudioCapture::getModeDescription() const
         case Mode::ProcessLoopbackExcludeSelf: return "WASAPI process loopback (excludes TailSONcale)";
         case Mode::EndpointLoopback:           return "WASAPI endpoint loopback (includes own output)";
         case Mode::MonitorSource:              return "PulseAudio/PipeWire monitor of default output (includes own output)";
+        case Mode::AndroidPlaybackCapture:     return "Android playback capture (media/game audio of apps that allow it; excludes TailSONcale)";
         default:                               return running.load() ? "starting" : "off";
     }
 }

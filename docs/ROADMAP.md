@@ -22,7 +22,7 @@ Status legend: ✅ done · 🟡 partial · ⬜ not started
 * 🟡 multiple senders + mixing (engine supports it; not tested)
 * 🟡 auto-reconnect to connected devices after sleep / app restart / network outage (implemented, unit-tested; not yet tested on real devices)
 * ⬜ Windows tray, start with Windows, close to tray
-* ⬜ Android: system audio capture (MediaProjection + AudioPlaybackCapture)
+* 🟨 Android: system audio capture (MediaProjection + AudioPlaybackCapture, Android 10+) — implemented, not yet tested on a real phone
 * ⬜ rename product/binary to TailSONcale, own icons, disable upstream auto-updater
 
 ## Phase 3 — Automation

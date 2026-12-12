@@ -18,6 +18,9 @@ TailnetView::TailnetView (SonobusAudioProcessor& p, bool embedded_) : processor 
     addAndMakeVisible (refreshButton);
     refreshButton.onClick = [this] { startStatusQuery(); };
 
+   #if JUCE_ANDROID
+    captureToggle.setButtonText (TRANS ("Share this phone's audio"));
+   #endif
     captureToggle.setEnabled (SystemAudioCapture::isSupported());
     captureToggle.setToggleState (processor.isSystemAudioCaptureEnabled(), juce::dontSendNotification);
     captureToggle.onClick = [this] {

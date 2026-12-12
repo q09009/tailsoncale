@@ -762,3 +762,4 @@ countries: ko
 "Audio capture permission was denied" = "오디오 캡처 권한이 거부되었습니다"
 "Screen/audio capture consent was declined" = "화면/오디오 캡처 동의가 거부되었습니다"
 "Requires Android 10 or later" = "Android 10 이상이 필요합니다"
+"Sharing was stopped from the system" = "시스템에서 공유가 중지되었습니다"

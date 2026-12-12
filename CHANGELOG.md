@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased] — Korean UI + phone → PC (2026-12-13)
+
+### Added
+* Android 10+ can **Join**: the phone's audio (other apps' media/game audio) is captured with the official AudioPlaybackCapture API (MediaProjection consent + `mediaProjection` foreground service, `Source/android/java/.../PlaybackCapture.java`) and sent to the output, e.g. the PC. TailSONcale's own playback is excluded. Not yet tested on a real phone.
+
+### Changed
+* The UI defaults to Korean (Settings → language → "Default (Korean)"); the TailSONcale screens are translated. Android uses the bundled Noto font for Hangul.
+
 ## [Unreleased] — Device roles: output + Join (2026-12-13)
 
 ### Added

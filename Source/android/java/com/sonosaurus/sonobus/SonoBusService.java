@@ -9,10 +9,16 @@ import android.app.PendingIntent;
 import android.app.Notification;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Binder;
+import android.os.Looper;
 
 import android.util.Log;
 
@@ -41,17 +47,124 @@ public class SonoBusService extends Service {
         //doStartForeground();
     }
     
+    // TailSONcale: audio playback capture session (Android 10+), kept across engine restarts
+    private boolean foregroundRequested = false;
+    private MediaProjection mProjection = null;
+    private PlaybackCapture mCapture = null;
+    private boolean mStoppingCapture = false;
+
     public void makeForegroundActive(boolean flag) 
     {
-        if (flag) {
+        foregroundRequested = flag;
+        if (flag || mCapture != null) {
             doStartForeground();
         }
         else {
             stopForeground(true);
         }
     }
-    
+
+    boolean isCaptureActive() { return mCapture != null; }
+
+    /** Starts (or re-rates) playback capture with a granted MediaProjection consent result. */
+    void startPlaybackCapture(int resultCode, Intent data, int sampleRate)
+    {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            PlaybackCapture.reportState(PlaybackCapture.STATE_FAILED, "Requires Android 10 or later");
+            return;
+        }
+        releaseCapture();
+
+        // a media projection may only be obtained while a foreground service of type mediaProjection runs
+        mCapture = null;
+        mProjection = null;
+        try {
+            startForegroundTyped(true);
+            MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            mProjection = mpm.getMediaProjection(resultCode, data);
+        } catch (Exception e) {
+            Log.e(TAG, "getMediaProjection failed", e);
+            mProjection = null;
+        }
+        if (mProjection == null) {
+            restoreForeground();
+            PlaybackCapture.reportState(PlaybackCapture.STATE_FAILED, "MediaProjection unavailable");
+            return;
+        }
+
+        mProjection.registerCallback(new MediaProjection.Callback() {
+            @Override
+            public void onStop() {
+                // ended by the system or the user (e.g. "stop sharing" in the status bar)
+                if (mStoppingCapture) return;
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    releaseCapture();
+                    PlaybackCapture.reportState(PlaybackCapture.STATE_PROJECTION_ENDED, "");
+                });
+            }
+        }, new Handler(Looper.getMainLooper()));
+
+        mCapture = new PlaybackCapture(mProjection);
+        if (!mCapture.start(sampleRate)) {
+            releaseCapture();
+        }
+    }
+
+    /** Restarts recording at a new rate without asking for consent again. */
+    void setCaptureSampleRate(int sampleRate)
+    {
+        if (mCapture == null) return;
+        if (mCapture.getSampleRate() == sampleRate) {
+            PlaybackCapture.reportState(PlaybackCapture.STATE_RUNNING, "");
+            return;
+        }
+        if (!mCapture.start(sampleRate)) {
+            releaseCapture();
+        }
+    }
+
+    void stopPlaybackCapture()
+    {
+        releaseCapture();
+        PlaybackCapture.reportState(PlaybackCapture.STATE_STOPPED, "");
+    }
+
+    private void releaseCapture()
+    {
+        if (mCapture != null) {
+            mStoppingCapture = true;
+            mCapture.release();
+            mStoppingCapture = false;
+            mCapture = null;
+            mProjection = null;
+            restoreForeground();
+        }
+    }
+
+    private void restoreForeground()
+    {
+        if (foregroundRequested) startForegroundTyped(false);
+        else stopForeground(true);
+    }
+
+    private void startForegroundTyped(boolean capturing)
+    {
+        Notification n = buildNotification(capturing);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+            if (capturing) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
+            startForeground(1555, n, type);
+        } else {
+            startForeground(1555, n);
+        }
+    }
+
     public void doStartForeground()
+    {
+        startForegroundTyped(mCapture != null);
+    }
+
+    private Notification buildNotification(boolean capturing)
     {
         Bitmap icon = BitmapFactory.decodeResource(getResources(),
                                                    R.drawable.icon);
@@ -96,7 +209,7 @@ public class SonoBusService extends Service {
         }
         
         notificationBuilder.setContentTitle("TailSONcale")
-        .setContentText("Receiving / sending audio over your tailnet")
+        .setContentText(capturing ? "Sharing this phone's audio over your tailnet" : "Receiving / sending audio over your tailnet")
         .setOnlyAlertOnce(true)
         .setAutoCancel(true)
         .setCategory(Notification.CATEGORY_SERVICE)
@@ -110,7 +223,7 @@ public class SonoBusService extends Service {
             notificationBuilder.setVisibility(Notification.VISIBILITY_PUBLIC);
         }
         
-        startForeground(1555, notificationBuilder.build());
+        return notificationBuilder.build();
         
     }
     
@@ -124,7 +237,13 @@ public class SonoBusService extends Service {
     @Override
     public void onDestroy() {
        if (BuildConfig.DEBUG) Log.d(TAG, "SonoBus service stopped");            
-
+       if (mCapture != null) {
+           mStoppingCapture = true;
+           mCapture.release();
+           mCapture = null;
+           mProjection = null;
+           PlaybackCapture.reportState(PlaybackCapture.STATE_STOPPED, "");
+       }
     }
     
     public class MyBinder extends Binder {

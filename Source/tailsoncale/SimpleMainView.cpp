@@ -422,6 +422,9 @@ void SimpleMainView::updateThisDevice()
             auto out = processor.getCurrentOutputAddress();
             s = out.isEmpty() ? TRANS ("No output device found yet - turn on output on the device you listen on")
                               : TRANS ("Press Join to play this device's audio on {name}").replace ("{name}", nameForAddress (out));
+            const auto& cap = processor.getSystemAudioCapture();
+            if (cap.hasFailed() && cap.getLastError().isNotEmpty())
+                s << "\n" << cap.getLastError();
         }
         else
         {
