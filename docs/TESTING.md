@@ -4,7 +4,7 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 
 ## Automated
 
-`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 9 groups / 42 checks, 0 failures**
+`build\TailSONcaleTests_artefacts\Release\TailSONcaleTests.exe` — **PASS, 16 groups / 481 checks, 0 failures** (2026-12-13, incl. auto-reconnect policy)
 
 | Test | What it proves |
 |---|---|
@@ -16,6 +16,22 @@ Results below are **actual results** from 2026-12-08 on the development PC (Wind
 | TailscaleStatus: JSON | Running state, self/peers, IPv4 preferred, online-first sort, direct vs DERP vs idle |
 | TailscaleStatus: garbage | error reported, no crash |
 | Address ranges | 100.64.0.0/10 and fd7a:115c:a1e0::/48 |
+| ReconnectPolicy (7 cases) | invite backoff 2→4→8 s … capped at 60 s; nothing while up or unreachable; re-invite while reachable-but-not-accepted, backoff reset after success; after a silent gap: jittered drop (0.5–3 s), ≥ 1.5 s pause, re-invite; no drop if the other side already reconnected; jitter differs per device |
+
+Windows build with auto-reconnect: app launches and runs 10 s without crash; Android debug APK builds. Reconnect behaviour itself is **not tested on real devices** — use the procedure below.
+
+## Auto-reconnect manual test
+
+On the PC press **Connect** for the phone once (the phone approves). Then, for each case, note how long until audio is back:
+
+1. **PC sleep → wake**: expect *Offline - will reconnect* during sleep and audio back within ~5–10 s after wake.
+2. **Phone app killed and reopened**: PC row shows *Offline* after ~7 s, audio returns ~1–5 s after the app is open again (approval is remembered on the phone).
+3. **Phone app killed and reopened within 5 s**: known gap — may stay silent; record the result.
+4. **Phone Wi-Fi → mobile data** (or another Wi-Fi): audio back after the interruption.
+5. **Tailscale off for 30 s on either device, then on**: same.
+6. **Pending approval**: remove the PC from the phone's approved list, press Connect on the PC, approve on the phone — audio should start without pressing Connect again.
+7. **Disconnect (×) on the PC**: the device must *not* come back. **Mute**: must stay muted.
+8. Turn *Reconnect automatically* off in Devices, repeat 2: no reconnect.
 
 ## Hardware smoke tests (done)
 
@@ -59,7 +75,7 @@ Manual Linux sender check: build per `docs/BUILD.md`, play music, run `--capture
 * Android screen off playback, Doze
 * 8 h continuous playback, memory leak over time
 * 2+ PCs sending simultaneously
-* Wi-Fi change, Tailscale down/up, earbud disconnect/reconnect
+* Wi-Fi change, Tailscale down/up, sleep/resume, app restart (auto-reconnect), earbud disconnect/reconnect
 * packet loss / jitter injection (e.g. with `clumsy` on Windows)
 
 ## Manual test procedure (Phase 1 MVP)

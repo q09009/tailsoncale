@@ -485,7 +485,8 @@ void SimpleMainView::updatePeerRows()
         const bool recvAllowed = processor.getRemotePeerRecvAllow (i);
         row->mute.setToggleState (! recvAllowed, juce::dontSendNotification);
 
-        const bool connected = processor.getRemotePeerConnected (i);
+        const bool reconnecting = processor.isRemotePeerReconnecting (i);
+        const bool connected = processor.getRemotePeerConnected (i) && ! reconnecting;
         row->connected = connected;
 
         // measured receive rate from byte counter deltas
@@ -505,7 +506,9 @@ void SimpleMainView::updatePeerRows()
         row->active = connected && recvAllowed && playing;
 
         juce::StringArray parts;
-        if (! connected)
+        if (reconnecting)
+            parts.add (processor.getRemotePeerReachable (i) ? "Reconnecting..." : "Offline - will reconnect when it is back");
+        else if (! connected)
             parts.add ("Not connected");
         else
         {

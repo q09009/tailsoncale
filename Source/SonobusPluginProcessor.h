@@ -22,6 +22,7 @@
 
 #include "SoundboardChannelProcessor.h"
 #include "tailsoncale/SystemAudioCapture.h"
+#include "tailsoncale/AutoReconnect.h"
 
 typedef MVerb<float> MVerbFloat;
 
@@ -677,6 +678,20 @@ public:
     void clearPendingApproval(const String & ipaddr);
     String getApprovedAddressLabel(const String & ipaddr) const;
 
+    // Auto-reconnect: devices connected with Connect are remembered ("auto" flag on the approved
+    // address) and re-invited after sleep, app restarts or network changes until the user
+    // disconnects them. Global on/off switch, default on.
+    bool getAutoReconnectEnabled() const;
+    void setAutoReconnectEnabled(bool flag);
+    bool getAddressAutoReconnect(const String & ipaddr) const;
+    void setAddressAutoReconnect(const String & ipaddr, bool flag);
+    /** true while the peer's audio session is established (not just an invite sent) */
+    bool getRemotePeerSessionUp(int index) const;
+    /** true if the peer answered pings recently */
+    bool getRemotePeerReachable(int index) const;
+    /** true if this peer is remembered for auto-reconnect and is not currently connected */
+    bool isRemotePeerReconnecting(int index) const;
+
     // UI mode: simple TailSONcale screen (default) or the full SonoBus mixer
     bool getUseSimpleView() const;
     void setUseSimpleView(bool flag);
@@ -1299,6 +1314,12 @@ private:
     void migrateTailSONcaleNetbufDefaults();
     mutable CriticalSection mPendingApprovalLock;
     StringArray mPendingApprovals;
+
+    void tsMarkPeerHeard(RemotePeer * peer);
+    void tsMarkSessionUp(RemotePeer * peer);
+    void tsAutoReconnectTick();
+    tailsoncale::ReconnectPolicy mReconnectPolicy;
+    std::unique_ptr<Timer> mAutoReconnectTimer;
     
     // global config
     ValueTree   mGlobalState;

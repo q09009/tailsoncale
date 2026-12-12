@@ -22,11 +22,19 @@
 * Upstream SonoBus provides the Linux receive side; the TailSONcale simple screen on Linux has only been compiled, not looked at.
 
 ## Networking
-* After approving a pending device, the *sender* has to press **Connect** again (approval does not auto-accept the original attempt).
-* Auto-reconnect, network-change detection and sleep/resume handling: Phase 2 (not implemented).
-* `tailscale status` is polled every 10 s while the simple screen is visible; no polling otherwise.
 * Approval is keyed by Tailscale IP. Tailscale IPs are stable per device but change if a device is removed and re-added to the tailnet.
+* `tailscale status` is polled every 10 s while the simple screen is visible; no polling otherwise.
 * Port 11000 must be free. If taken, SonoBus binds the next free port and peers must use `ip:port` — the Devices tab only connects to 11000.
+
+## Auto-reconnect
+* Only the device that pressed **Connect** reconnects (normally the sender). It keeps a device until **Disconnect** (×) or **Revoke**. Devices approved before this version are not remembered until Connect is pressed once more.
+* After approval on the other side the sender completes the connection by itself (re-invites with backoff 2 s → 60 s), no second Connect needed.
+* Outage detection: no answer to the 2 s SonoBus ping for 7 s. A restart of the *other* app that finishes in under 7 s is not noticed; that stream stays silent until that side reconnects (it does if it is the side that pressed Connect).
+* "Network change" is detected only through that silence (no OS network-change notifications). A change that keeps pings flowing needs nothing; one that interrupts them for 7 s triggers a full reconnect.
+* If the other device muted or blocked you, the sender keeps retrying once per 60 s (one small UDP packet).
+* Devices you muted are not reconnected (re-inviting would undo the mute).
+* Off while connected to a SonoBus group server (only direct connections are managed).
+* **Not tested on real devices yet** (sleep/resume, phone app restart, Wi-Fi change, Tailscale down/up); the policy is covered by unit tests only.
 
 ## Audio
 * Total latency is dominated by the jitter buffer (250 ms default; 150 / 80 ms presets, set on the listening device) plus Bluetooth (~150–250 ms for A2DP); the Bluetooth part is outside TailSONcale. Lower presets can drop out on weak Wi-Fi; the buffer then grows automatically and shrinks back after 10 s without drops.

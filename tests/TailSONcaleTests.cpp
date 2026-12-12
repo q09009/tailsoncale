@@ -8,6 +8,7 @@
 #include "../Source/tailsoncale/CaptureFifo.h"
 #include "../Source/tailsoncale/TailscaleStatus.h"
 #include "../Source/tailsoncale/SystemAudioCapture.h"
+#include "../Source/tailsoncale/AutoReconnect.h"
 
 using namespace tailsoncale;
 
@@ -163,8 +164,126 @@ public:
     }
 };
 
+class ReconnectPolicyTests : public juce::UnitTest
+{
+public:
+    ReconnectPolicyTests() : juce::UnitTest ("ReconnectPolicy", "TailSONcale") {}
+
+    using P = tailsoncale::ReconnectPolicy;
+    using A = P::Action;
+
+    static P::Observation up (double sinceMs, uint32_t resume = 0)
+    {
+        P::Observation o; o.exists = true; o.sessionUp = true; o.sessionUpMs = sinceMs; o.reachable = true; o.resumeCount = resume;
+        return o;
+    }
+
+    void runTest() override
+    {
+        const juce::String addr ("100.64.0.5");
+
+        beginTest ("missing peer is invited with exponential backoff capped at 60 s");
+        {
+            P p (1);
+            P::Observation none;
+            juce::Array<double> inviteTimes;
+            for (double t = 0; t <= 300000; t += 1000)
+                if (p.update (addr, none, t) == A::Invite) inviteTimes.add (t);
+            expect (inviteTimes.size() >= 6);
+            expectEquals (inviteTimes[0], 0.0);
+            expectEquals (inviteTimes[1], 2000.0);
+            expectEquals (inviteTimes[2], 6000.0);   // +4 s
+            expectEquals (inviteTimes[3], 14000.0);  // +8 s
+            for (int i = 1; i < inviteTimes.size(); ++i)
+                expect (inviteTimes[i] - inviteTimes[i - 1] <= P::maxBackoffMs);
+            expectEquals (inviteTimes.getLast() - inviteTimes[inviteTimes.size() - 2], P::maxBackoffMs);
+        }
+
+        beginTest ("established session needs nothing; unreachable peer is left to the pings");
+        {
+            P p (2);
+            for (double t = 0; t < 60000; t += 1000)
+                expect (p.update (addr, up (0), t) == A::None);
+            P::Observation gone = up (0); gone.reachable = false;
+            for (double t = 60000; t < 200000; t += 1000)
+                expect (p.update (addr, gone, t) == A::None);
+        }
+
+        beginTest ("reachable but not accepted (e.g. waiting for approval) is re-invited with backoff");
+        {
+            P p (3);
+            P::Observation o; o.exists = true; o.reachable = true;
+            int invites = 0;
+            for (double t = 0; t < 30000; t += 1000)
+                if (p.update (addr, o, t) == A::Invite) ++invites;
+            expect (invites >= 3 && invites <= 5, juce::String (invites));
+            // accepted -> stops, and backoff restarts from the minimum next time
+            for (double t = 30000; t < 40000; t += 1000)
+                expect (p.update (addr, up (30000), t) == A::None);
+            expect (p.update (addr, o, 40000) == A::Invite);
+            expect (p.update (addr, o, 41000) == A::None);
+            expect (p.update (addr, o, 42000) == A::Invite);
+        }
+
+        beginTest ("resume after a silent gap: jittered drop, pause, then a fresh invite");
+        {
+            P p (4);
+            expect (p.update (addr, up (0, 0), 0) == A::None);
+            double disconnectAt = -1, inviteAt = -1;
+            for (double t = 100000; t < 120000; t += 100)
+            {
+                auto obs = up (0, 1); // stale session from before the gap
+                if (disconnectAt >= 0) { obs.sessionUp = false; }
+                auto a = p.update (addr, obs, t);
+                if (a == A::Disconnect) { expect (disconnectAt < 0); disconnectAt = t; }
+                if (a == A::Invite) { inviteAt = t; break; }
+            }
+            expect (disconnectAt >= 100000 + 500 && disconnectAt <= 100000 + P::maxJitterMs + 100, juce::String (disconnectAt));
+            expect (inviteAt - disconnectAt >= P::reinviteDelayMs, juce::String (inviteAt - disconnectAt));
+        }
+
+        beginTest ("resume but the other side already re-established the session: no drop");
+        {
+            P p (5);
+            expect (p.update (addr, up (0, 0), 0) == A::None);
+            for (double t = 100000; t < 110000; t += 100)
+                expect (p.update (addr, up (100000 + 200, 1), t) == A::None); // came up after the resume
+            P q (6);
+            expect (q.update (addr, up (0, 0), 0) == A::None);
+            for (double t = 100000; t < 110000; t += 100)
+                expect (q.update (addr, up (100000 - 1000, 1), t) == A::None); // came up just before we noticed
+        }
+
+        beginTest ("jitter differs between devices");
+        {
+            juce::Array<double> drops;
+            for (int seed = 10; seed < 20; ++seed)
+            {
+                P p (seed);
+                p.update (addr, up (0, 0), 0);
+                for (double t = 100000; t < 110000; t += 100)
+                    if (p.update (addr, up (0, 1), t) == A::Disconnect) { drops.addIfNotAlreadyThere (t); break; }
+            }
+            expect (drops.size() > 1);
+        }
+
+        beginTest ("forget and resetBackoff");
+        {
+            P p (7);
+            P::Observation none;
+            expect (p.update (addr, none, 0) == A::Invite);
+            expect (p.update (addr, none, 1000) == A::None);
+            p.resetBackoff();
+            expect (p.update (addr, none, 1000) == A::Invite);
+            p.forget (addr);
+            expect (p.update (addr, none, 1500) == A::Invite);
+        }
+    }
+};
+
 static CaptureFifoTests captureFifoTests;
 static TailscaleStatusTests tailscaleStatusTests;
+static ReconnectPolicyTests reconnectPolicyTests;
 
 static int captureSmoke (bool expectSignal)
 {

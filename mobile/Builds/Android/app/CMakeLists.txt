@@ -223,6 +223,8 @@ add_library( ${BINARY_NAME}
     "../../../../Source/tailsoncale/TailnetView.h"
     "../../../../Source/tailsoncale/SimpleMainView.cpp"
     "../../../../Source/tailsoncale/SimpleMainView.h"
+    "../../../../Source/tailsoncale/AutoReconnect.cpp"
+    "../../../../Source/tailsoncale/AutoReconnect.h"
     "../../../../Source/AutoUpdater.cpp"
     "../../../../Source/AutoUpdater.h"
     "../../../../Source/BeatToggleGrid.cpp"
